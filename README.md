@@ -1,0 +1,135 @@
+# Self-improving software factory
+
+A feature factory for Claude Code and Antigravity that gets better after every
+feature it ships. You give it a one-line feature. It writes a spec, builds it
+in its own git worktree, puts it through four reviews (security, UX, UI and
+code), approves it, and merges it into your local `main`. Then it **learns**:
+each mistake from the run becomes a permanent test, and a coach proposes one
+change to the factory's own instructions.
+
+It is built on the
+[zazencodes software factory](https://github.com/zazencodes/zazencodes-season-3/tree/main/src/software-factory-claude-code)
+(v1: local merges, markdown backlog). The learning loop follows the
+generator / verifier / coach method from
+[How To Build Self-Improving AI Agents with Claude](https://www.youtube.com/watch?v=UUg5oij7ptw).
+
+## How it improves itself
+
+The video's four steps, applied to the factory:
+
+| Step | In the factory |
+| --- | --- |
+| **1. Generator** does the task | `spec-writer` and `builder` |
+| **2. Verifier** grades it against an **answer key** | four reviewers and the `approver`, plus `factory/answer-key/`: every past mistake is a case they must check, and cases with a `check:` command run automatically (`answer-key/run.sh`) |
+| **3. Coach** proposes one change at a time | `coach` runs after every run. It writes new answer-key cases, judges the last applied improvement against `metrics.jsonl` (keep or revert), and proposes at most one new change in `factory/improvements/` |
+| **4. Pick your level** | `improvement_level` in `factory/config.json` |
+
+| Level | Who suggests | Who applies |
+| --- | --- | --- |
+| 1 | you: `/factory improve note "…"` | the factory, straight away |
+| 2 (default) | the coach | you: `/factory improve approve <id>` |
+| 3 | the coach | the factory, automatically. It never touches the approver, coach, playbook, config or answer key, and it reverts a change that makes the metrics worse over 3 runs |
+
+At every level, mistakes become answer-key cases automatically. The verifier
+only gets stricter.
+
+```
+feature → spec → build → [security · ux · ui · code] → approve → merge
+                   ▲              │ CHANGES                  │ ESCALATE → you
+                   └──────────────┘                          ▼
+                                                  run ends: metrics → coach
+                                                    ├─ answer-key cases (always)
+                                                    ├─ judge last improvement
+                                                    └─ one proposal → level 1/2/3
+```
+
+## One set of prompts, two tools
+
+All instructions live in plain markdown that both tools read:
+
+- `factory/playbook.md`: the orchestrator's procedure.
+- `factory/roles/<role>.md`: one file per role, eight in all.
+- `factory/lessons.md`: learned rules for any repo.
+- `factory/lessons-repo.md`: learned rules for this repo.
+
+The tool-specific files are thin adapters that point at them:
+
+| | Claude Code | Antigravity |
+| --- | --- | --- |
+| Entry point | `.claude/skills/factory/SKILL.md` | `.agents/skills/factory/SKILL.md` |
+| Roles | a subagent per role (`.claude/agents/*.md`); reviewers run in parallel | the agent plays each role in turn; reviewers run one after another |
+| Browser checks | `agent-browser` CLI (`npm i -g agent-browser`) | built-in browser |
+
+So when the coach improves a role, both tools pick up the change on their next
+run. Each run records its `runtime`, so the coach can tell which tool
+struggles where.
+
+## Install into a repo
+
+```bash
+./install.sh /path/to/your-repo        # copies missing files; safe to re-run
+```
+
+Then, in that repo:
+
+1. Fill in `AGENTS.md`. The installer writes a stub if you have neither
+   AGENTS.md nor CLAUDE.md. List the fresh-checkout setup, the dev server
+   command (with a port), and the test, build and lint commands. The factory
+   has nothing repo-specific of its own.
+2. Make sure the repo has a `main` branch, and commit `factory/`, `.claude/`,
+   `.agents/` and `.gitignore`. Only `factory/jobs/` is ignored. Improvements
+   and answer-key cases are committed.
+3. Optional: install `agent-browser` for the browser checks in Claude Code.
+   Without a browser, the roles say so and judge from the code.
+
+## Use
+
+In Claude Code or Antigravity, from the repo root:
+
+```
+/factory add a footer with the current year     build one feature
+/factory next                                   build the first unchecked item in factory/backlog.md
+/factory approve <job-id>                       merge a job that is waiting for you
+/factory rework <job-id> <note>                 send it back with your note
+/factory improve                                list proposals and recent results
+/factory improve approve|reject|revert <id>
+/factory improve note "reviewers must check dark mode"
+```
+
+The orchestrator never pushes. Merges, learning commits (`factory: learn from
+<job>`) and improvement commits (`factory: improvement <id>`) all stay on your
+local `main`.
+
+To watch it, run `cd factory && python3 -m http.server 8000` and open
+<http://localhost:8000/dashboard.html>. You get the job board plus an
+Improvements and Learning panel: answer-key cases, runs, average rounds, and
+what's awaiting you.
+
+## Keeping the template current
+
+Improvements land in the repo where they were learned. To share them:
+
+```bash
+./sync-back.sh /path/to/your-repo --dry-run   # what differs, and which improvement changed it
+./sync-back.sh /path/to/your-repo             # review each diff, copy the ones you want
+./install.sh /path/to/other-repo --update     # push template changes into another repo
+```
+
+Kit-owned files (roles, playbook, `lessons.md`, adapters, dashboard, `run.sh`)
+move between repos. Repo state never does: config, `lessons-repo.md`, backlog,
+metrics, answer-key cases and improvement records (see `repo-state.txt`).
+Skip diffs from improvements marked `scope: repo`.
+
+## Layout
+
+```
+install.sh, sync-back.sh, repo-state.txt, tests/test-scripts.sh
+kit/
+  factory/   playbook.md  roles/  lessons.md  lessons-repo.md  config.json
+             answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
+             backlog.md  dashboard.html
+  .claude/   skills/factory/SKILL.md  agents/*.md
+  .agents/   skills/factory/SKILL.md
+```
+
+Run `tests/test-scripts.sh` after changing the scripts.

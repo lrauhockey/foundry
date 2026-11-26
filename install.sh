@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Install the self-improving factory into a git repo.
+#
+#   ./install.sh <target-repo>            copy missing files only (safe to re-run)
+#   ./install.sh <target-repo> --update   also overwrite kit-owned files with the
+#                                          template's version (run sync-back.sh
+#                                          first if the repo has improvements
+#                                          you want to keep)
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+kit="$here/kit"
+target="${1:-}"
+update=false
+[ "${2:-}" = "--update" ] && update=true
+
+if [ -z "$target" ] || [ ! -d "$target" ]; then
+  echo "usage: $0 <target-repo> [--update]" >&2
+  exit 2
+fi
+target="$(cd "$target" && pwd -P)"
+if ! git -C "$target" rev-parse --show-toplevel >/dev/null 2>&1; then
+  echo "$target is not a git repo" >&2
+  exit 1
+fi
+if [ "$(git -C "$target" rev-parse --show-toplevel)" != "$target" ]; then
+  echo "$target is inside a git repo but is not its root" >&2
+  exit 1
+fi
+
+is_repo_state() {
+  grep -qxF "$1" <(grep -v '^#' "$here/repo-state.txt" | sed '/^$/d')
+}
+
+added=0 updated=0 kept=0
+while IFS= read -r -d '' src; do
+  rel="${src#"$kit"/}"
+  dst="$target/$rel"
+  if [ ! -e "$dst" ]; then
+    mkdir -p "$(dirname "$dst")"
+    cp -p "$src" "$dst"
+    echo "  add     $rel"
+    added=$((added + 1))
+  elif cmp -s "$src" "$dst"; then
+    :
+  elif $update && ! is_repo_state "$rel"; then
+    cp -p "$src" "$dst"
+    echo "  update  $rel"
+    updated=$((updated + 1))
+  else
+    is_repo_state "$rel" || echo "  keep    $rel (differs from template; --update overwrites it)"
+    kept=$((kept + 1))
+  fi
+done < <(find "$kit" -type f ! -name '.DS_Store' -print0 | sort -z)
+
+chmod +x "$target/factory/answer-key/run.sh"
+
+gitignore="$target/.gitignore"
+if ! grep -qxF '/factory/jobs/' "$gitignore" 2>/dev/null; then
+  [ -s "$gitignore" ] && [ -n "$(tail -c 1 "$gitignore")" ] && echo >> "$gitignore"
+  echo '/factory/jobs/' >> "$gitignore"
+  echo "  add     /factory/jobs/ to .gitignore"
+fi
+
+if [ ! -e "$target/AGENTS.md" ] && [ ! -e "$target/CLAUDE.md" ]; then
+  cat > "$target/AGENTS.md" <<'EOF'
+# AGENTS.md
+
+Every factory role reads this file. Fill in each section; the factory has
+nothing repo-specific of its own.
+
+## Overview
+What the app is and where the main code lives.
+
+## Fresh checkout setup
+Commands to run in a new worktree before anything else (install dependencies,
+copy env files).
+
+## Dev server
+The command to start it on a given port, e.g. `npm run dev -- --port <port>`.
+
+## Validation
+- Tests:
+- Build:
+- Lint (single file):
+- Type-check:
+
+## Conventions
+Style, folders, design system, anything a reviewer should hold the change to.
+EOF
+  echo "  add     AGENTS.md (stub: fill it in before the first job)"
+elif [ ! -e "$target/AGENTS.md" ]; then
+  echo "  note    no AGENTS.md: roles will read CLAUDE.md. Antigravity loads AGENTS.md"
+  echo "          as rules, so consider adding one (it can just point to CLAUDE.md)."
+fi
+
+if ! git -C "$target" show-ref --verify --quiet refs/heads/main; then
+  echo "  warning no 'main' branch: the factory branches from and merges into main."
+fi
+
+echo "done: $added added, $updated updated, $kept kept"
+echo "next: commit factory/, .claude/, .agents/ and .gitignore in $target, then run /factory <feature>"

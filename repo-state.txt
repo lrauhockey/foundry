@@ -1,0 +1,11 @@
+# Paths under kit/ that belong to each repo once installed.
+# install.sh copies them only when missing (never overwrites them, even with
+# --update), and sync-back.sh never copies them back to the template.
+# Every other file under kit/ is kit-owned: same in every repo, improved in
+# place by the coach, synced back with sync-back.sh.
+factory/config.json
+factory/lessons-repo.md
+factory/backlog.md
+factory/metrics.jsonl
+factory/answer-key/cases/.gitkeep
+factory/improvements/.gitkeep
