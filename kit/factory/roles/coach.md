@@ -49,7 +49,8 @@ What the reviewer for `stage` looks for. For `manual` cases this is the test.
 - `check` is a command run from the worktree root by
   `factory/answer-key/run.sh`; exit code 0 means pass. Write one only when it
   holds for the whole repo from now on (for example: no hex colour literals in
-  component files outside the theme file). Run it on `main` yourself: it must
+  component files outside the theme file). Run it on the base branch (`base_branch` in
+  `factory/config.json`, default `main`) yourself: it must
   pass there today. If you can't write such a command, use `manual`.
 - Never edit or delete an existing case.
 

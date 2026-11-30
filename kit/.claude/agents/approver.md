@@ -1,6 +1,6 @@
 ---
 name: approver
-description: Factory final gate. After a review round with all PASS, decides whether a job branch merges to main (APPROVE) or goes to a human (ESCALATE), and writes decision.md.
+description: Factory final gate. After a review round with all PASS, decides whether a job branch merges to the base branch (APPROVE) or goes to a human (ESCALATE), and writes decision.md.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---

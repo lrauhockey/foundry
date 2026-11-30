@@ -22,7 +22,7 @@ feature → spec-writer → builder → [security, ux, ui, code] → WAIT FOR AL
                            ▲                                      │
                            └──── any CHANGES: resume builder ◄────┤
                                                                   ▼ all PASS
-                     merge to main ◄─ APPROVE ─ approver ─ ESCALATE → needs-human
+                     merge to base ◄─ APPROVE ─ approver ─ ESCALATE → needs-human
                            │                                          │
                            └────────────► run ends ◄──────────────────┘
                                              │
@@ -40,7 +40,10 @@ feature → spec-writer → builder → [security, ux, ui, code] → WAIT FOR AL
 | approve | `approver`          | `decision.md`                                             |
 | learn   | `coach`             | `coach.md`, `answer-key/cases/*`, `improvements/*`         |
 
-Read `factory/config.json` at the start. `max_resumes` (default 2): after
+Read `factory/config.json` at the start. `base_branch` (default `main`) is
+the branch jobs start from and merge into; below it is `<base>`. In a repo
+with a separate dev branch (promoted to prod by its own script), it is that
+dev branch, so the factory never touches prod directly. `max_resumes` (default 2): after
 round 1 the builder can be resumed at most that many times, so a run has at
 most `max_resumes + 1` review rounds. `port_base` (default 5100) sets the
 ports. `improvement_level` (1, 2 or 3) sets what happens after the coach runs.
@@ -72,6 +75,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 ```
 <repo>/factory/config.json                    improvement_level, max_resumes, port_base
 <repo>/factory/backlog.md                     queue for /factory next
+<repo>/factory/stories/<id>-<slug>.md         user stories the backlog points to
 <repo>/factory/lessons.md                     learned rules for any repo (kit scope)
 <repo>/factory/lessons-repo.md                learned rules for this repo
 <repo>/factory/metrics.jsonl                  one line per finished run (you write it)
@@ -113,7 +117,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 ### Prompts
 
 Every role prompt starts with the job's absolute paths:
-`Job folder: <repo>/factory/jobs/<job-id>/. Worktree: <worktree>. Branch: factory/<job-id>.`
+`Job folder: <repo>/factory/jobs/<job-id>/. Worktree: <worktree>. Branch: factory/<job-id>. Base: <base>.`
 Below, `<paths>` stands for that sentence.
 
 Roles that open pages also get a port. With `n` the job number (`003` → 3)
@@ -131,9 +135,9 @@ and `b` the `port_base`, the builder gets `b + 10n`, `reviewer-ux` gets
    run from `<repo>`. Write `job.json` with that `worktree`, your `runtime`,
    `stage: "spec"`, `round: 0`, `resumes: 0`, `reworks: 0`, all `changes` 0
    and all reviews `pending`.
-2. **Worktree.** Create the branch and its worktree from `main`:
+2. **Worktree.** Create the branch and its worktree from `<base>`:
    ```bash
-   git worktree add -b factory/<job-id> <worktree> main
+   git worktree add -b factory/<job-id> <worktree> <base>
    ```
    Then, in the worktree, run the setup AGENTS.md gives for a fresh checkout
    (installing dependencies, for example). If any of it fails, stop and tell
@@ -185,9 +189,9 @@ When it finishes, read the first line of `decision.md`:
 
 ### Merge
 
-The merge happens in the main checkout, so it must be clean and on `main`:
+The merge happens in the main checkout, so it must be clean and on `<base>`:
 `git status --porcelain -- . ':!factory/backlog.md' ':!factory/metrics.jsonl'`
-prints nothing and `git branch --show-current` prints `main`. The backlog and
+prints nothing and `git branch --show-current` prints `<base>`. The backlog and
 metrics are exempt: other sessions edit them, and job branches never touch
 them. If not, set
 `stage: "needs-human"` and tell the user the job is approved but the main
@@ -224,7 +228,7 @@ Every run ends here, merged or not. This is where the factory learns.
    with `ESCALATE`; `blocked` when `build.md` starts with `STATUS: BLOCKED`.
    `applied` lists every improvement whose `status:` is `applied` right now.
 2. **Coach.** Run `coach` with the prompt
-   `Job folder: <repo>/factory/jobs/<job-id>/. Main checkout: <repo>.`
+   `Job folder: <repo>/factory/jobs/<job-id>/. Main checkout: <repo>. Base: <base>.`
    When it finishes, read `coach.md`.
 3. **Level.** Act on `improvement_level`:
    - **1**: nothing more. Report new answer-key cases.
@@ -240,18 +244,35 @@ Every run ends here, merged or not. This is where the factory learns.
    answer-key case or improvement file the coach added or changed, in the main
    checkout, with explicit paths only (never `git add -A`):
    `git add -- <paths> && git commit -m "factory: learn from <job-id>" -- <paths>`.
-   If the main checkout is not on `main`, skip the commit and tell the user
+   If the main checkout is not on `<base>`, skip the commit and tell the user
    which files are waiting.
 
 ## /factory next
 
-Read `factory/backlog.md` and take the first `- [ ]` item. Claim it with one
-edit that replaces its exact line with `- [x] <item> → claimed`. If the edit
-fails because the line changed, another session claimed it: re-read the
-backlog and try the next `- [ ]` item. If none is left, say so and stop.
+`factory/backlog.md` is the to-do list, in build order. An item is one line,
+either a plain feature or a user story:
 
-Run `/factory <item>`, and once step 1 has given it a job id, replace `claimed`
-on its backlog line with the job id.
+```
+- [ ] add a footer with the current year
+- [ ] S02 Ledger (story: factory/stories/S02-ledger.md; after: S01)
+```
+
+`after:` lists the story ids (comma-separated) that must be done first. A story
+id is **done** when its line ends `→ done` (the user marked it by hand), or ends
+`→ <job-id>` and that job's `job.json` has `stage: "merged"`. An item is
+**ready** when it has no `after:` or all those ids are done.
+
+1. Take the first `- [ ]` item that is ready. If unchecked items remain but none
+   is ready, say which ids each is waiting for and what stage their jobs are in,
+   then stop. If none is left, say so and stop.
+2. If the item names a story file, check it is committed on the base branch
+   (`git cat-file -e <base>:<story path>`). If not, tell the user to commit it,
+   and stop.
+3. Claim the item with one edit that replaces its exact line with
+   `- [x] <item> → claimed`. If the edit fails because the line changed, another
+   session claimed it: re-read the backlog and start again at step 1.
+4. Run `/factory <item>`, and once its step 1 has given it a job id, replace
+   `claimed` on the backlog line with the job id.
 
 ## /factory approve <job-id>
 
@@ -312,11 +333,11 @@ text (or delete the appended With text). Set `status: reverted`, then
 
 ### Improve: commit
 
-The main checkout must be on `main`. Commit only the target file and the
+The main checkout must be on `<base>`. Commit only the target file and the
 improvement file, by explicit path:
 `git add -- <target> <improvement file> && git commit -m "<message>" -- <target> <improvement file>`
 (for a human note, add the note file too). Never commit
-anything else, and never push. If not on `main`, make no commit and tell the
+anything else, and never push. If not on `<base>`, make no commit and tell the
 user which files changed.
 
 Improvements with `scope: kit` also belong in the factory template. Remind the

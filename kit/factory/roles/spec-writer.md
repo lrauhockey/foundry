@@ -5,7 +5,7 @@ worktree and the feature request. You write exactly one file,
 ## Where you work
 
 Your prompt gives the job's worktree: a checkout of the job branch, fresh from
-`main`, outside the main checkout you start in. Your shell may start in the
+the base branch, outside the main checkout you start in. Your shell may start in the
 main checkout, so start every shell command with `cd <worktree> && `, and use
 absolute paths under the worktree when you read or search files. The job
 folder is in the main checkout; your one file goes there.
@@ -25,6 +25,19 @@ job doesn't repeat it.
 2. Any doc AGENTS.md says to read before touching the area this feature lives in.
 3. The code the feature touches, in the worktree. Find the real files and
    components; don't guess at names.
+
+## User stories
+
+When the feature request names a story file (`story: <path>`), read that file in
+the worktree, and every doc it says to read. It is the user's definition of the
+work:
+
+- Carry every one of its requirements and acceptance criteria into the spec. You
+  may make them more precise or add checks, never drop or weaken them.
+- Keep its out-of-scope list.
+- What the story or a doc it cites already decides is the user's decision, not
+  your Assumption. Cite it in Context.
+- If the story contradicts the code or itself, say so under Assumptions.
 
 ## Write spec.md
 

@@ -76,8 +76,10 @@ Then, in that repo:
    AGENTS.md nor CLAUDE.md. List the fresh-checkout setup, the dev server
    command (with a port), and the test, build and lint commands. The factory
    has nothing repo-specific of its own.
-2. Make sure the repo has a `main` branch, and commit `factory/`, `.claude/`,
-   `.agents/` and `.gitignore`. Only `factory/jobs/` is ignored. Improvements
+2. Set `base_branch` in `factory/config.json` if jobs shouldn't start from and
+   merge into `main`. For example, use `dev` in a repo where a promote script
+   moves `dev` to prod. Commit `factory/`, `.claude/`, `.agents/` and
+   `.gitignore` on that branch. Only `factory/jobs/` is ignored. Improvements
    and answer-key cases are committed.
 3. Optional: install `agent-browser` for the browser checks in Claude Code.
    Without a browser, the roles say so and judge from the code.
@@ -88,7 +90,8 @@ In Claude Code or Antigravity, from the repo root:
 
 ```
 /factory add a footer with the current year     build one feature
-/factory next                                   build the first unchecked item in factory/backlog.md
+/factory next                                   build the next ready item in factory/backlog.md
+                                                (user stories live in factory/stories/)
 /factory approve <job-id>                       merge a job that is waiting for you
 /factory rework <job-id> <note>                 send it back with your note
 /factory improve                                list proposals and recent results
@@ -98,7 +101,7 @@ In Claude Code or Antigravity, from the repo root:
 
 The orchestrator never pushes. Merges, learning commits (`factory: learn from
 <job>`) and improvement commits (`factory: improvement <id>`) all stay on your
-local `main`.
+local base branch.
 
 To watch it, run `cd factory && python3 -m http.server 8000` and open
 <http://localhost:8000/dashboard.html>. You get the job board plus an

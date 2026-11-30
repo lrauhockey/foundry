@@ -94,8 +94,11 @@ elif [ ! -e "$target/AGENTS.md" ]; then
   echo "          as rules, so consider adding one (it can just point to CLAUDE.md)."
 fi
 
-if ! git -C "$target" show-ref --verify --quiet refs/heads/main; then
-  echo "  warning no 'main' branch: the factory branches from and merges into main."
+base="$(sed -n 's/.*"base_branch":[[:space:]]*"\([^"]*\)".*/\1/p' "$target/factory/config.json")"
+base="${base:-main}"
+if ! git -C "$target" show-ref --verify --quiet "refs/heads/$base"; then
+  echo "  warning no '$base' branch: the factory branches from and merges into base_branch"
+  echo "          ($base). Set base_branch in factory/config.json."
 fi
 
 echo "done: $added added, $updated updated, $kept kept"
