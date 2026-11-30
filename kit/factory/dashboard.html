@@ -72,7 +72,7 @@
 
   /* Board */
   .board {
-    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px;
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px;
     padding: 20px 32px 40px; align-items: start;
   }
   .col { min-width: 0; }
@@ -80,7 +80,7 @@
     display: flex; align-items: center; gap: 8px; padding: 0 2px 10px;
     border-bottom: 1px solid var(--line); margin-bottom: 12px; position: relative;
   }
-  .col-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .col-head h2 { white-space: nowrap; margin: 0; font-size: 13px; font-weight: 600; }
   .col-head .who { font-size: 11px; color: var(--faint); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .col-head .count {
     margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--muted);
@@ -283,7 +283,7 @@
 <main class="board" id="board"></main>
 <section class="learn" aria-label="Learning">
   <div class="panel">
-    <h2>Improvements <span class="who">coach · one change at a time</span></h2>
+    <h2>Improvements <span class="who">coach · one on trial at a time</span></h2>
     <div id="improvements"><div class="empty">—</div></div>
   </div>
   <div class="panel">
@@ -297,6 +297,7 @@
   <span>/factory next</span>
   <span>/factory approve &lt;job-id&gt;</span>
   <span>/factory rework &lt;job-id&gt; &lt;note&gt;</span>
+  <span>/factory answer &lt;job-id&gt; …</span>
   <span>/factory improve [approve|reject|revert &lt;id&gt;]</span>
   <span>/factory improve note "…"</span>
 </footer>
@@ -321,6 +322,7 @@
 const POLL_MS = 2000
 const STAGES = [
   { key: 'spec', label: 'Spec', who: 'spec-writer · opus' },
+  { key: 'questions', label: 'Questions', who: 'your answers', cls: 'human' },
   { key: 'build', label: 'Build', who: 'builder · opus' },
   { key: 'review', label: 'Review', who: 'sec · ux · ui · code' },
   { key: 'approve', label: 'Approve', who: 'approver · opus' },
@@ -392,7 +394,8 @@ function chips(n, verdicts, waiting) {
 
 function card(job, past) {
   const live = LIVE.has(job.stage)
-  const human = job.stage === 'needs-human'
+  const asking = job.stage === 'questions'
+  const human = asking || job.stage === 'needs-human'
   const rows = past.map((v, i) => chips(i + 1, v, false))
   if (job.round > 0) rows.push(chips(job.round, job.reviews, job.stage === 'review'))
   const [num, ...slug] = job.id.split('-')
@@ -407,7 +410,8 @@ function card(job, past) {
       <p class="feature">${esc(job.feature)}</p>
       <div class="branch">${esc(job.branch)}</div>
       ${rows.length ? `<div class="rounds">${rows.join('')}</div>` : ''}
-      ${human ? `<div class="hint">/factory approve ${esc(job.id)}<br>/factory rework ${esc(job.id)} …</div>` : ''}
+      ${asking ? `<div class="hint">/factory answer ${esc(job.id)} …</div>`
+        : human ? `<div class="hint">/factory approve ${esc(job.id)}<br>/factory rework ${esc(job.id)} …</div>` : ''}
     </button>`
 }
 
@@ -496,6 +500,7 @@ async function renderLearning() {
   let runs = []
   try {
     runs = (await fetchText('metrics.jsonl')).split('\n').filter(Boolean).map((l) => JSON.parse(l))
+      .filter((r) => !r.event)
   } catch { runs = [] }
   let level = ''
   try { level = JSON.parse(await fetchText('config.json')).improvement_level } catch {}

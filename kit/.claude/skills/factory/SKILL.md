@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Run the self-improving software factory. Use when the user types /factory <feature>, /factory next, /factory approve <job-id>, /factory rework <job-id> <note>, or /factory improve [approve|reject|revert <id> | note "<text>"]. The session that runs it becomes the orchestrator of the spec → build → review → approve → learn loop.
+description: Run the self-improving software factory. Use when the user types /factory <feature>, /factory next, /factory answer <job-id> <answers>, /factory approve <job-id>, /factory rework <job-id> <note>, or /factory improve [approve|reject|revert <id> | note "<text>"]. The session that runs it becomes the orchestrator of the spec → build → review → approve → learn loop.
 ---
 
 # Factory (Claude Code)
