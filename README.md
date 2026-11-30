@@ -21,26 +21,31 @@ The video's four steps, applied to the factory:
 | --- | --- |
 | **1. Generator** does the task | `spec-writer` and `builder` |
 | **2. Verifier** grades it against an **answer key** | four reviewers and the `approver`, plus `factory/answer-key/`: every past mistake is a case they must check, and cases with a `check:` command run automatically (`answer-key/run.sh`) |
-| **3. Coach** proposes one change at a time | `coach` runs after every run. It writes new answer-key cases, judges the last applied improvement against `metrics.jsonl` (keep or revert), and proposes at most one new change in `factory/improvements/` |
+| **3. Coach** proposes changes, one on trial at a time | `coach` runs after every run. It writes new answer-key cases, judges the applied improvement (kept if the mistakes it targets stop recurring), and proposes at most one new change per run in `factory/improvements/` |
 | **4. Pick your level** | `improvement_level` in `factory/config.json` |
 
 | Level | Who suggests | Who applies |
 | --- | --- | --- |
 | 1 | you: `/factory improve note "…"` | the factory, straight away |
 | 2 (default) | the coach | you: `/factory improve approve <id>` |
-| 3 | the coach | the factory, automatically. It never touches the approver, coach, playbook, config or answer key, and it reverts a change that makes the metrics worse over 3 runs |
+| 3 | the coach | the factory, automatically. It never touches the approver, coach, playbook, config or answer key, and it reverts a change that fails its 3-run trial |
+
+Proposals queue up, but only one applied change is on trial at a time, so each
+result traces to one change (a level 1 note is applied regardless). Reviewers tag
+each finding with the answer-key case it repeats, and the trial passes if the
+targeted cases don't recur over 3 runs.
 
 At every level, mistakes become answer-key cases automatically. The verifier
 only gets stricter.
 
 ```
 feature → spec → build → [security · ux · ui · code] → approve → merge
-                   ▲              │ CHANGES                  │ ESCALATE → you
-                   └──────────────┘                          ▼
-                                                  run ends: metrics → coach
-                                                    ├─ answer-key cases (always)
-                                                    ├─ judge last improvement
-                                                    └─ one proposal → level 1/2/3
+            │      ▲              │ CHANGES                  │ ESCALATE → you
+            ▼      └──────────────┘                          ▼
+        questions                                 run ends: metrics → coach
+        → you                                       ├─ answer-key cases (always)
+                                                    ├─ judge the change on trial
+                                                    └─ a proposal → level 1/2/3
 ```
 
 ## One set of prompts, two tools
@@ -76,8 +81,10 @@ Then, in that repo:
    AGENTS.md nor CLAUDE.md. List the fresh-checkout setup, the dev server
    command (with a port), and the test, build and lint commands. The factory
    has nothing repo-specific of its own.
-2. Make sure the repo has a `main` branch, and commit `factory/`, `.claude/`,
-   `.agents/` and `.gitignore`. Only `factory/jobs/` is ignored. Improvements
+2. Set `base_branch` in `factory/config.json` if jobs shouldn't start from and
+   merge into `main`. For example, use `dev` in a repo where a promote script
+   moves `dev` to prod. Commit `factory/`, `.claude/`, `.agents/` and
+   `.gitignore` on that branch. Only `factory/jobs/` is ignored. Improvements
    and answer-key cases are committed.
 3. Optional: install `agent-browser` for the browser checks in Claude Code.
    Without a browser, the roles say so and judge from the code.
@@ -88,7 +95,9 @@ In Claude Code or Antigravity, from the repo root:
 
 ```
 /factory add a footer with the current year     build one feature
-/factory next                                   build the first unchecked item in factory/backlog.md
+/factory next                                   build the next ready item in factory/backlog.md
+                                                (user stories live in factory/stories/)
+/factory answer <job-id> <answers>              answer the spec's questions; the job continues
 /factory approve <job-id>                       merge a job that is waiting for you
 /factory rework <job-id> <note>                 send it back with your note
 /factory improve                                list proposals and recent results
@@ -96,9 +105,13 @@ In Claude Code or Antigravity, from the repo root:
 /factory improve note "reviewers must check dark mode"
 ```
 
+Before building, a job pauses if the spec needs something only you can decide: a
+new dependency, a schema change, a product question and the like. What you
+approve there, the approver doesn't stop for again.
+
 The orchestrator never pushes. Merges, learning commits (`factory: learn from
 <job>`) and improvement commits (`factory: improvement <id>`) all stay on your
-local `main`.
+local base branch.
 
 To watch it, run `cd factory && python3 -m http.server 8000` and open
 <http://localhost:8000/dashboard.html>. You get the job board plus an

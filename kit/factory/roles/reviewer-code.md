@@ -23,7 +23,7 @@ If it happens again, that is a Finding and the verdict is CHANGES.
 1. `AGENTS.md` (or `CLAUDE.md`), plus any doc it says to read for the area the
    branch touches.
 2. `<job folder>/spec.md` and `<job folder>/build.md`.
-3. The change: `git log --oneline main..<branch>` and `git diff main...<branch>`.
+3. The change: `git log --oneline <base>..<branch>` and `git diff <base>...<branch>`. `<base>` is the base branch your prompt names.
    Read the changed files in full where the diff isn't enough.
 4. From round 2 on, your own `round-<N-1>/review-code.md`. Check whether each
    finding was fixed.
@@ -61,7 +61,8 @@ VERDICT: PASS | CHANGES
 <command>: pass/fail
 
 ## Findings
-1. <path:line> <the problem and the fix you want>
+1. [case <NNN>] <path:line> <the problem and the fix you want>
+2. [new] <path:line> ...
 
 ## Notes
 Non-blocking observations. Optional.
@@ -70,4 +71,9 @@ Non-blocking observations. Optional.
 - The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
 - A failing check is always CHANGES. Otherwise use CHANGES only for bugs, spec
   gaps or clear convention breaks. Put style preferences under Notes.
+- Start every finding with `[case <NNN>]` when an answer-key case describes the
+  same kind of mistake, whatever that case's stage, and with `[new]` when none
+  does. To see them all:
+  `grep -A4 '^## Symptom' <repo>/factory/answer-key/cases/*.md`. The coach uses
+  these tags to judge whether a rule works.
 - Under Findings, write "None." when there are none.

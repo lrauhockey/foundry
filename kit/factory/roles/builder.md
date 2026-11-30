@@ -44,7 +44,9 @@ job doesn't repeat it.
 ## Test against the acceptance criteria
 
 Verify every acceptance criterion and record the evidence in build.md: the
-command you ran and its result, or what the page showed.
+command you ran and its result, or what the page showed. When the spec says what
+passes if a condition isn't available (such as market hours), follow it and name
+what is left to check.
 
 - Run the validation commands AGENTS.md lists (tests, build, lint, type-check)
   for the areas you changed. They must pass.
