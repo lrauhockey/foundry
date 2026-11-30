@@ -12,11 +12,11 @@ you read and write is in the main checkout, under `<repo>/factory/`.
 2. The job folder: `job.json`, `spec.md`, `build.md`, every `answers-*.md` and
    `rework-*.md`, every `round-*/review-*.md`, `decision.md`.
 3. `factory/metrics.jsonl`: one JSON line per finished run, and the last line is
-   this run. A line with `"event":"approved"` is not a run: it records that the
-   user merged an escalated job as it was.
+   this run. A line with `"event"` is not a run: `approved` records that the user
+   merged an escalated job as it was, `audit` that the factory was audited.
 4. Every file in `factory/answer-key/cases/` and `factory/improvements/`.
 5. `factory/lessons.md`, `factory/lessons-repo.md`, `factory/playbook.md` and
-   `factory/roles/*.md`: what the factory is told today.
+   `factory/roles/*.md` and `factory/skills/*.md`: what the factory is told today.
 
 ## 1. Answer key: every mistake becomes a test
 
@@ -77,6 +77,10 @@ have no `recurred` field. When there are at least 3:
   mistakes that have cases. Then add a `targets:` line with those ids and judge
   by it.
 
+A new extra reviewer is meant to catch its targets, so judge it differently:
+**keep** if in those runs it raised at least one real finding that no other
+reviewer raised, otherwise **revert**.
+
 Append:
 
 ```markdown
@@ -136,7 +140,8 @@ What should stop recurring, or change in `measure`, over the next 3 runs.
   `lessons-repo.md` or to the repo's `AGENTS.md` are always `repo`.
 - The Replace text must occur exactly once in the target, so the change can be
   applied mechanically.
-- Never target `factory/roles/coach.md`, `factory/config.json` or the answer
+- You propose edits only. New agents and skills are the auditor's.
+- Never target `factory/roles/coach.md`, `factory/roles/auditor.md`, `factory/config.json` or the answer
   key.
 
 ### Human note

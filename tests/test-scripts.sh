@@ -22,8 +22,8 @@ check "install succeeds" '[ $? -eq 0 ]'
 check "playbook installed" '[ -f "$repo/factory/playbook.md" ]'
 check "claude skill installed" '[ -f "$repo/.claude/skills/factory/SKILL.md" ]'
 check "antigravity skill installed" '[ -f "$repo/.agents/skills/factory/SKILL.md" ]'
-check "8 claude agents" '[ "$(ls "$repo/.claude/agents" | wc -l | tr -d " ")" = 8 ]'
-check "8 roles" '[ "$(ls "$repo/factory/roles" | wc -l | tr -d " ")" = 8 ]'
+check "9 claude agents" '[ "$(ls "$repo/.claude/agents" | wc -l | tr -d " ")" = 9 ]'
+check "9 roles" '[ "$(ls "$repo/factory/roles" | wc -l | tr -d " ")" = 9 ]'
 check "run.sh executable" '[ -x "$repo/factory/answer-key/run.sh" ]'
 check "jobs gitignored" 'grep -qxF "/factory/jobs/" "$repo/.gitignore"'
 check "AGENTS.md stub written" '[ -f "$repo/AGENTS.md" ]'
@@ -49,6 +49,16 @@ check "sync-back lists changed role" 'grep -q "== factory/roles/reviewer-ui.md" 
 check "sync-back names the improvement" 'grep -q "001-x (kit)" "$tmp/out4"'
 check "sync-back skips repo state" '! grep -q "lessons-repo.md" "$tmp/out4"'
 check "dry run copies nothing" '! grep -q "kit rule" "$here/kit/factory/roles/reviewer-ui.md"'
+
+# A repo-added skill comes back only when its improvement is kit scope.
+echo "used_by: builder" > "$repo/factory/skills/zz-test.md"
+printf 'status: applied\nadds: factory/skills/zz-test.md\nscope: repo\n' > "$repo/factory/improvements/002-y.md"
+"$here/sync-back.sh" "$repo" --dry-run > "$tmp/out7" 2>&1
+check "sync-back skips a repo-scope skill" '! grep -q "zz-test" "$tmp/out7"'
+sed -i.bak 's/scope: repo/scope: kit/' "$repo/factory/improvements/002-y.md"
+"$here/sync-back.sh" "$repo" --dry-run > "$tmp/out8" 2>&1
+check "sync-back lists a new kit skill" 'grep -q "zz-test.md (new)" "$tmp/out8"'
+check "dry run adds no file" '[ ! -e "$here/kit/factory/skills/zz-test.md" ]'
 
 "$here/install.sh" "$repo" --update > "$tmp/out5" 2>&1
 check "--update restores role" '! grep -q "kit rule" "$repo/factory/roles/reviewer-ui.md"'

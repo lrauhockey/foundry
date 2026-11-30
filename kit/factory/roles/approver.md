@@ -33,7 +33,7 @@ APPROVE only if all of these hold:
 
 - Every acceptance criterion in the spec is met, with evidence in build.md that
   you find convincing. Spot-check at least one criterion yourself.
-- All four reviews in the final round are `VERDICT: PASS`, and no Note in them
+- All reviews in the final round are `VERDICT: PASS`, and no Note in them
   describes a real problem.
 - `git merge-tree --write-tree <base> <branch>` reports no conflicts.
 

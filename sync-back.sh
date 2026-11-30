@@ -54,6 +54,26 @@ while IFS= read -r -d '' src; do
   copied=$((copied + 1))
 done < <(find "$kit" -type f ! -name '.DS_Store' -print0 | sort -z)
 
+# Agents and skills the repo's factory added, which the template lacks.
+for f in "$repo"/factory/improvements/*.md; do
+  [ -e "$f" ] || continue
+  grep -qx 'status: applied' "$f" && grep -qx 'scope: kit' "$f" || continue
+  while IFS= read -r rel; do
+    [ -e "$repo/$rel" ] && [ ! -e "$kit/$rel" ] || continue
+    changed=$((changed + 1))
+    echo "== $rel (new)   ← improvements: $(basename "$f" .md) (kit)"
+    [ "$mode" = "--dry-run" ] && continue
+    if [ "$mode" != "--yes" ]; then
+      cat "$repo/$rel"
+      read -r -p "copy into template? [y/N] " answer < /dev/tty
+      [ "$answer" = "y" ] || [ "$answer" = "Y" ] || continue
+    fi
+    mkdir -p "$(dirname "$kit/$rel")"
+    cp -p "$repo/$rel" "$kit/$rel"
+    copied=$((copied + 1))
+  done < <(sed -n -E 's#^adds:[[:space:]]*((factory/(roles|skills)|\.claude/agents)/[A-Za-z0-9_-]+\.md)[[:space:]]*$#\1#p' "$f")
+done
+
 echo "$changed changed, $copied copied into the template"
 [ "$copied" -gt 0 ] && echo "next: review and commit in $here, then ./install.sh <other-repo> --update"
 exit 0

@@ -9,3 +9,4 @@ factory/backlog.md
 factory/metrics.jsonl
 factory/answer-key/cases/.gitkeep
 factory/improvements/.gitkeep
+factory/audits/.gitkeep

@@ -28,7 +28,7 @@ The video's four steps, applied to the factory:
 | --- | --- | --- |
 | 1 | you: `/factory improve note "…"` | the factory, straight away |
 | 2 (default) | the coach | you: `/factory improve approve <id>` |
-| 3 | the coach | the factory, automatically. It never touches the approver, coach, playbook, config or answer key, and it reverts a change that fails its 3-run trial |
+| 3 | the coach | the factory, automatically. It never touches the approver, coach, auditor, playbook, config or answer key, and it reverts a change that fails its 3-run trial |
 
 Proposals queue up, but only one applied change is on trial at a time, so each
 result traces to one change (a level 1 note is applied regardless). Reviewers tag
@@ -48,12 +48,27 @@ feature → spec → build → [security · ux · ui · code] → approve → me
                                                     └─ a proposal → level 1/2/3
 ```
 
+## It audits itself
+
+The coach learns from one job's mistakes. The `auditor` judges the factory: it
+runs every `audit_every` runs (default 5), or on `/factory audit`, grades
+autonomy, quality, verification, learning, coverage and cost, and lists at least
+three open weaknesses. It never reports the factory as finished: an area without
+positive evidence is `unproven`.
+
+For the worst gaps it proposes a rule, a new **skill**
+(`factory/skills/<name>.md`, read by the roles it names) or a new **agent** (an
+extra reviewer, or an adviser that runs before the build). These are
+improvements like any other: you approve them at level 2, level 3 adds them
+itself, and each goes on trial. The dashboard shows the open weaknesses from the
+last audit.
+
 ## One set of prompts, two tools
 
 All instructions live in plain markdown that both tools read:
 
 - `factory/playbook.md`: the orchestrator's procedure.
-- `factory/roles/<role>.md`: one file per role, eight in all.
+- `factory/roles/<role>.md`: one file per role, nine to start with.
 - `factory/lessons.md`: learned rules for any repo.
 - `factory/lessons-repo.md`: learned rules for this repo.
 
@@ -100,6 +115,7 @@ In Claude Code or Antigravity, from the repo root:
 /factory answer <job-id> <answers>              answer the spec's questions; the job continues
 /factory approve <job-id>                       merge a job that is waiting for you
 /factory rework <job-id> <note>                 send it back with your note
+/factory audit                                  grade the factory itself and propose changes
 /factory improve                                list proposals and recent results
 /factory improve approve|reject|revert <id>
 /factory improve note "reviewers must check dark mode"
@@ -130,7 +146,8 @@ Improvements land in the repo where they were learned. To share them:
 
 Kit-owned files (roles, playbook, `lessons.md`, adapters, dashboard, `run.sh`)
 move between repos. Repo state never does: config, `lessons-repo.md`, backlog,
-metrics, answer-key cases and improvement records (see `repo-state.txt`).
+metrics, answer-key cases, audits and improvement records (see `repo-state.txt`).
+Added agents and skills come back when their improvement is `scope: kit`.
 Skip diffs from improvements marked `scope: repo`.
 
 ## Layout
@@ -140,6 +157,7 @@ install.sh, sync-back.sh, repo-state.txt, tests/test-scripts.sh
 kit/
   factory/   playbook.md  roles/  lessons.md  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
+             skills/  audits/
              backlog.md  dashboard.html
   .claude/   skills/factory/SKILL.md  agents/*.md
   .agents/   skills/factory/SKILL.md

@@ -25,10 +25,11 @@ job doesn't repeat it.
 1. `AGENTS.md` (or `CLAUDE.md`): the canonical repo instructions. Follow them.
 2. `<job folder>/spec.md`: what to build. The acceptance criteria are your test
    plan.
-3. When you are resumed after a review round, every `review-*.md` in the round
+3. Any file your prompt names after `Also read:`, in the job folder.
+4. When you are resumed after a review round, every `review-*.md` in the round
    folder the message names. Address each finding in a `VERDICT: CHANGES` file.
    Notes in `VERDICT: PASS` files are optional.
-4. When you are started for a rework, the `rework-*.md` file the prompt names,
+5. When you are started for a rework, the `rework-*.md` file the prompt names,
    plus the existing `build.md` and every round folder, so you know the history.
 
 ## Build
