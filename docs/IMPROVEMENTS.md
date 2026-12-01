@@ -1,0 +1,90 @@
+# How the factory has improved
+
+What changed in the factory because of real runs, and what is still open. The
+procedure itself is in [`kit/factory/playbook.md`](../kit/factory/playbook.md).
+
+Figures are from the first test repo (a Flask app built from 19 user stories and
+features, jobs 001–019, 27–30 November 2026): 24 finished runs, 45 answer-key
+cases (5 with automatic checks), one audit.
+
+## Version 1: the first 16 jobs
+
+The loop was spec → build → four reviews → approve → learn, with a coach that
+could have one proposal open at a time.
+
+| What the runs showed | Evidence |
+| --- | --- |
+| It stopped for the owner too often | 12 of 19 runs ended `needs-human`. Most escalations were about new dependencies, new tables or product questions, and most were merged as they were |
+| Learning froze | Proposal 002 waited from job 005 to job 016, and the coach could propose nothing else meanwhile |
+| Judging was noisy | Rule 001 was marked for revert on the average of all code findings, although the mistakes it targets had not come back |
+| Decisions were lost | `/factory approve` recorded nothing |
+| A criterion could be impossible | Job 016 needed a market-hours check and was built on a weekend, so it ended `BLOCKED` |
+| Mistakes did become tests | Each defect was turned into an answer-key case that later reviews checked |
+
+## Version 2: changes to the factory
+
+| Change | Answers |
+| --- | --- |
+| **Question gate.** The spec lists what only you can decide, and the job pauses for `/factory answer` before the build. What you approve there, the approver doesn't stop for again | Late stops |
+| **Queued proposals.** Any number can wait; one applied change is on trial at a time | Frozen learning |
+| **Judging by recurrence.** Reviewers tag findings `[case NNN]` or `[new]`; a rule is kept if its target cases don't come back over 3 runs | Noisy judging |
+| **Recorded approvals.** An `approved` line in `metrics.jsonl` | Lost decisions |
+| **Time-dependent criteria.** The spec says what passes when the condition isn't available | Job 016's block |
+| **Auditor.** Grades the factory itself, never reports it as finished, and can propose new agents and skills | Nothing judged the factory as a whole |
+| **Base branch and user stories.** Configurable base branch; backlog items can point to story files with `after:` dependencies | Repos with a dev branch; larger plans |
+
+## Rules the factory proposed
+
+Proposal numbers are the test repo's `factory/improvements/` records.
+
+| # | Proposed by | Rule | Outcome | In this template |
+| --- | --- | --- | --- | --- |
+| 001 | coach, job 002 | Specs require the same input check on every path that takes the input | Rejected in the test repo, but its line is still in that repo's `lessons.md` | **Yes** (`lessons.md`) |
+| 002 | coach, job 005 | Builds fix every instance of a review finding | Applied after 016, **reverted** after 3 runs: target case 004 recurred in job 017 | No |
+| 003 | coach, job 016 | Specs work out every case of a manual docs procedure | Waiting | No |
+| 004 | auditor | The builder reads every answer-key case, not only `build` and `all` | Applied after 019, **on trial** (cases 005, 024, 026, 033) | **Yes** (`roles/builder.md`) |
+| 005 | auditor | New season-database tables of one kind count as pre-approved | Waiting (that repo only) | No |
+| 006 | coach | An Assumption never asks the user anything; it goes under Questions | Waiting | No |
+| 007 | coach, job 017 | Specs check each expected result in the docs against the code, and the order of procedures | Waiting | No |
+| 008 | coach, job 018 | Builds update the docs a fix changes and reread the edited section | Waiting | No |
+
+## First v2 runs
+
+Jobs 017–019 are too few to prove anything.
+
+- 017 and 019 merged without a stop. 018 escalated when review rounds ran out on
+  a documentation finding, and was approved.
+- The question gate asked 2 questions in job 017 and 1 in job 018. The
+  recommendations were accepted each time.
+- Review rounds did not fall: 3, 3 and 2.
+- Older cases still recur: six in job 017, two each in 018 and 019.
+
+## First audit: open weaknesses
+
+The auditor ran during job 016, before any job had used the question gate, and
+listed six.
+
+| Weakness | Status |
+| --- | --- |
+| The builder never saw most answer-key cases | Proposal 004, on trial |
+| The owner is stopped for decisions they always accept | Question gate added; proposal 005 waiting |
+| Real defects are parked in reviewer Notes and nothing tracks them | No proposal yet |
+| The security reviewer has never asked for a change: blind, or not needed here? | Unproven. Still true after job 019 |
+| Learning is slow and its records are inconsistent (001 rejected but in effect) | Open |
+| No role owns documentation procedures | Proposals 003, 007 and 008 cover parts of it |
+
+## Known limits
+
+- A rule can pass its trial only because the mistake had no chance to happen.
+- A rule can fail it unfairly. 002 is about fixing review findings, but its
+  target recurred in a first-round review, before there was anything to fix.
+- One change on trial at a time means a queue: the five waiting proposals need at
+  least 15 more runs to all be judged.
+- Only 5 of 45 cases check themselves. The rest depend on a role reading them.
+- Answer-key cases stay in their repo, so a new install starts with none.
+- No new agent or skill has been proposed yet, so that path is untested.
+
+## Adding to this file
+
+After `sync-back.sh` brings a change into the template, add its row here: the
+proposal, the evidence, the outcome and whether the template carries it.

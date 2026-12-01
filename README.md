@@ -1,17 +1,35 @@
 # Self-improving software factory
 
 A feature factory for Claude Code and Antigravity that gets better after every
-feature it ships. You give it a one-line feature. It writes a spec, builds it
-in its own git worktree, puts it through four reviews (security, UX, UI and
-code), approves it, and merges it into your local `main`. Then it **learns**:
-each mistake from the run becomes a permanent test, and a coach proposes one
-change to the factory's own instructions.
+feature it ships. You give it a one-line feature or a user story. It writes a
+spec, asks you anything only you can decide, builds it in its own git worktree,
+puts it through four reviews (security, UX, UI and code), approves it, and
+merges it into your local base branch (`main` by default). Then it **learns**:
+each mistake from a run becomes a permanent test, a coach proposes changes to
+the factory's own instructions, and an auditor grades the factory as a whole.
+
+What real runs have changed so far is in
+[docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md).
 
 It is built on the
 [zazencodes software factory](https://github.com/zazencodes/zazencodes-season-3/tree/main/src/software-factory-claude-code)
 (v1: local merges, markdown backlog). The learning loop follows the
 generator / verifier / coach method from
 [How To Build Self-Improving AI Agents with Claude](https://www.youtube.com/watch?v=UUg5oij7ptw).
+
+## How a job runs
+
+| Step | Who | What happens |
+| --- | --- | --- |
+| Spec | `spec-writer` | Writes requirements, testable acceptance criteria and any questions for you |
+| Questions | you | Only when there are some: the job pauses until `/factory answer` |
+| Build | `builder` | Builds on `factory/<job-id>` in its own worktree and records evidence for each criterion |
+| Review | four reviewers | Security, UX, UI and code, plus any reviewer the factory has added. `CHANGES` sends it back to the builder, at most `max_resumes` times |
+| Approve | `approver` | Merges, or escalates to you with the reason |
+| Learn | `coach`, sometimes `auditor` | Records metrics, writes answer-key cases, judges the change on trial, proposes changes |
+
+A job ends `merged` or `needs-human`. For the second, use `/factory approve` or
+`/factory rework`.
 
 ## How it improves itself
 
@@ -104,6 +122,34 @@ Then, in that repo:
 3. Optional: install `agent-browser` for the browser checks in Claude Code.
    Without a browser, the roles say so and judge from the code.
 
+## Update an installed repo
+
+Finish any job in progress first. Check for local changes you would overwrite,
+then update and commit:
+
+```bash
+git pull                                       # in this repo
+./sync-back.sh /path/to/your-repo --dry-run    # files that differ from the template
+./install.sh /path/to/your-repo --update
+```
+
+In your repo, commit `factory/`, `.claude/` and `.agents/`, and start a new
+session so new agents load. `--update` overwrites kit-owned files, `lessons.md`
+included, and leaves repo state alone. To keep a local improvement, bring it
+back with `sync-back.sh` first.
+
+## Settings
+
+`factory/config.json` in each repo:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `base_branch` | `main` | Where jobs start from and merge into |
+| `improvement_level` | `2` | Who applies the factory's changes to itself (see above) |
+| `max_resumes` | `2` | Extra build rounds a run gets after the first review |
+| `audit_every` | `5` | Runs between audits; `0` turns them off |
+| `port_base` | `5100` | First port for the dev servers of jobs |
+
 ## Use
 
 In Claude Code or Antigravity, from the repo root:
@@ -131,8 +177,8 @@ local base branch.
 
 To watch it, run `cd factory && python3 -m http.server 8000` and open
 <http://localhost:8000/dashboard.html>. You get the job board plus an
-Improvements and Learning panel: answer-key cases, runs, average rounds, and
-what's awaiting you.
+Improvements and Learning panel: open weaknesses from the last audit,
+answer-key cases, runs, average rounds, and what's awaiting you.
 
 ## Keeping the template current
 
@@ -148,12 +194,14 @@ Kit-owned files (roles, playbook, `lessons.md`, adapters, dashboard, `run.sh`)
 move between repos. Repo state never does: config, `lessons-repo.md`, backlog,
 metrics, answer-key cases, audits and improvement records (see `repo-state.txt`).
 Added agents and skills come back when their improvement is `scope: kit`.
-Skip diffs from improvements marked `scope: repo`.
+Skip diffs from improvements marked `scope: repo`. Then note what came back, and
+why, in `docs/IMPROVEMENTS.md`.
 
 ## Layout
 
 ```
 install.sh, sync-back.sh, repo-state.txt, tests/test-scripts.sh
+docs/IMPROVEMENTS.md
 kit/
   factory/   playbook.md  roles/  lessons.md  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
