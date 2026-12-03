@@ -157,6 +157,25 @@ table.grid tr.top { background: var(--card); }
 .cmds .code { color: var(--accent); }
 .cmds .small { color: var(--soft); }
 
+/* Flow stage with a number tag */
+.stage .tag { font-family: var(--mono); font-size: 24px; color: var(--accent); }
+.stage .small { color: var(--soft); }
+.outcomes.four { grid-template-columns: 1fr 1fr 1fr 1fr; }
+
+/* Score bars */
+.scorebox { display: grid; grid-template-columns: 520px 1fr; gap: 96px; align-items: center; }
+.big { display: flex; flex-direction: column; gap: 8px; }
+.big .n { font-family: var(--display); font-size: 240px; font-weight: 700; line-height: 1; letter-spacing: -6px; color: var(--ink); }
+.big .of { font-family: var(--mono); font-size: 40px; color: var(--muted); }
+.big .band { font-family: var(--display); font-size: 40px; font-weight: 600; color: var(--warn); }
+.bars { display: flex; flex-direction: column; gap: 14px; }
+.bar-row { display: grid; grid-template-columns: 380px 1fr 140px; gap: 24px; align-items: center; }
+.bar-row .lbl { font-size: 24px; color: var(--ink); }
+.bar-row .pts { font-family: var(--mono); font-size: 24px; color: var(--soft); text-align: right; }
+.track { background: var(--card); height: 24px; border-radius: 4px; display: flex; }
+.fill { background: var(--accent); height: 24px; border-radius: 4px; }
+.fill.low { background: var(--warn); }
+
 
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #stage { position: absolute; width: 1920px; height: 1080px; left: 50%; top: 50%; transform-origin: 0 0; }
@@ -191,25 +210,26 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <body>
 <main id="stage">
 <section id="cover" class="cover" data-transition="fade">
-<p class="eyebrow">A self-improving software factory</p>
+<p class="eyebrow">Assess · Generate · Improve</p>
 <h1>Foundry</h1>
-<p class="lead">You give it a one-line feature. It gives back reviewed, merged code, and gets a little better after every run.</p>
+<p class="lead">Assess a repo, generate its software factory, and let the factory improve itself with every run.</p>
 <p class="meta">Claude Code · Antigravity · github.com/lrauhockey/foundry</p>
-<aside>Foundry is a software factory: AI roles take a feature from spec to merged code. What makes it different is that it learns from every run, turning each mistake into a test and proposing one improvement to itself.</aside>
+<aside>Foundry is a software factory for any git repo. It has three steps: assess how ready the repo is, generate the factory into it, then let the factory learn from every run and improve its own instructions. This talk starts with the history of factories, then goes through each step, ending with why a self-improving factory matters.</aside>
 </section>
-<section id="idea">
+<section id="factories">
 <div class="head">
-<p class="eyebrow">The idea</p>
-<h2>A factory that ships features and learns from each one</h2>
+<p class="eyebrow">History · manufacturing</p>
+<h2>Factories learned to build, then to improve</h2>
 </div>
 <div class="spacer"></div>
 <div class="cards cols-3">
-<div class="card rise" style="--i:0"><p class="tag">01 · build</p><h3>Builds</h3><p class="small">Writes a spec with testable acceptance criteria, then implements it on its own branch in its own git worktree.</p></div>
-<div class="card rise" style="--i:1"><p class="tag">02 · check</p><h3>Checks</h3><p class="small">Four reviewers (security, UX, UI and code) and an approver. Approved work merges into your local main.</p></div>
-<div class="card rise" style="--i:2"><p class="tag">03 · learn</p><h3>Learns</h3><p class="small">Every mistake becomes a permanent test. A coach proposes one change to the factory’s own instructions.</p></div>
+<div class="card rise" style="--i:0"><p class="tag">1913 · Ford</p><h3>The moving assembly line</h3><p class="small">At Highland Park the work moves past the worker and every step is standard. Output climbs, and the line itself stays fixed.</p></div>
+<div class="card rise" style="--i:1"><p class="tag">1950 · Deming</p><h3>Quality as a cycle</h3><p class="small">W. Edwards Deming teaches Japanese industry statistical quality control and the plan, do, check, act cycle: measure, change one thing, measure again.</p></div>
+<div class="card rise" style="--i:2"><p class="tag">1950s onward · Toyota</p><h3>Kaizen</h3><p class="small">Taiichi Ohno builds the Toyota Production System. Any worker can stop the line, and the line is improved continuously.</p></div>
 </div>
+<div class="strip rise" style="--i:3"><p>Manufacturing ended up with a factory that improves itself, with people running the improvement.</p></div>
 <div class="spacer"></div>
-<aside>Three verbs: build, check, learn. The first two are what software factories have always done. The third is the new part, and it is what lets the factory run without a person tuning it.</aside>
+<aside>Two lessons from manufacturing. Ford showed that a standard line multiplies output. Deming and Toyota showed that the lasting advantage is in improving the line itself, continuously. In both cases the improvement was done by people: workers, engineers and managers.</aside>
 </section>
 <section id="origins" class="alt">
 <div class="head">
@@ -258,15 +278,186 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="spacer"></div>
 <aside>Every factory generation shares these three traits. But in every one, people read the measurements and changed the process. The improvement loop was never automated.</aside>
 </section>
+<section id="foundry" class="alt">
+<div class="head">
+<p class="eyebrow">Introducing Foundry</p>
+<h2>Assess the repo, generate its factory, then it improves itself</h2>
+</div>
+<div class="spacer"></div>
+<div class="flow">
+<div class="stage rise" style="--i:0"><p class="tag">01</p><h3>Assess</h3><p class="small">Scores how ready the repo is, from 0 to 100, and writes the plan to close the gaps.</p><p class="code">/assess</p></div>
+<div class="arrow"></div>
+<div class="stage rise" style="--i:1"><p class="tag">02</p><h3>Generate</h3><p class="small">Installs the factory into the repo: nine roles, a playbook, an answer key and a metrics log.</p><p class="code">install.sh</p></div>
+<div class="arrow"></div>
+<div class="stage done rise" style="--i:2"><p class="tag" style="color:var(--deep)">03</p><h3>Improve</h3><p class="small" style="color:var(--deep)">Builds features, learns from each run and tests changes to its own instructions.</p><p class="code">/factory</p></div>
+</div>
+<div class="strip rise" style="--i:3"><p>Run /assess again at any time: the score history shows whether the repo is getting easier for the factory to work in.</p></div>
+<div class="spacer"></div>
+<aside>This is the whole product in three steps. Assess tells you whether the repo gives the factory anything to verify its work against. Generate puts the factory in the repo as plain markdown. Improve is the recursive part: the factory builds features and also improves itself.</aside>
+</section>
+<section id="assess-areas">
+<div class="head">
+<p class="eyebrow">Step 1 · Assess</p>
+<h2>Nine areas, scored out of 100</h2>
+</div>
+<table class="grid" style="font-size:26px">
+<tr class="top"><th style="width:30%">Area</th><th style="width:10%">Weight</th><th style="width:60%">What it checks</th></tr>
+<tr><td>Unit tests</td><td>20</td><td>They exist, run, pass, and cover business rules and edge cases</td></tr>
+<tr><td>UI tests (Playwright)</td><td>15</td><td>Browser tests of the main user journeys; skipped if there is no UI</td></tr>
+<tr><td>Characterization tests</td><td>15</td><td>Recorded current behaviour of routes, reports and entry points</td></tr>
+<tr><td>Architecture docs</td><td>10</td><td>Components, data, decisions; claims spot-checked against the code</td></tr>
+<tr><td>Coding standards</td><td>10</td><td>AGENTS.md with commands and rules, enforced by lint or CI</td></tr>
+<tr><td>User stories</td><td>10</td><td>Acceptance criteria a test could check, with their order</td></tr>
+<tr><td>Reproducible build</td><td>10</td><td>One command to set up, run, test and build; locked dependencies</td></tr>
+<tr><td>Infrastructure, diagrams</td><td>5</td><td>Deployment, environment variables, architecture diagrams</td></tr>
+<tr><td>Safety</td><td>5</td><td>No secrets in the repo, an env example, dependency audits</td></tr>
+</table>
+<aside>The factory can only be as good as the repo lets its reviewers check. So Assess looks at what a reviewer would need: tests that run, behaviour that is written down or pinned by tests, standards, stories and a build that works from a clean checkout. Characterization tests matter most for old code: they record what it does today, so a change that alters behaviour shows up even where nobody ever wrote the behaviour down.</aside>
+</section>
+<section id="assess-score" class="alt">
+<div class="head">
+<p class="eyebrow">Step 1 · Assess</p>
+<h2>Scored from evidence, with caps and four bands</h2>
+</div>
+<div class="spacer"></div>
+<div class="cards cols-2">
+<div class="card rise" style="--i:0"><h3>Evidence or no points</h3>
+<p class="small">Each area gets a level from 0 to 4. A level needs everything its row asks for, and it needs something the assessor saw, counted or ran, such as the test suite passing. Where unsure, the lower level wins.</p>
+<h3>Caps</h3>
+<p class="small">No runnable tests: at most 50<br>No written setup and test commands: at most 60<br>Documentation that is wrong: at most 70<br>A real secret in the repo: at most 40</p></div>
+<div class="card rise" style="--i:1"><h3>Bands</h3>
+<table class="grid" style="width:auto;font-size:28px">
+<tr class="top"><th>Score</th><th>Band</th></tr>
+<tr><td>85–100</td><td>Ready</td></tr>
+<tr><td>70–84</td><td>Nearly ready</td></tr>
+<tr><td>45–69</td><td>Needs work</td></tr>
+<tr><td>0–44</td><td>Not ready</td></tr>
+</table>
+<p class="small">Below 70, do the uplift plan first. A factory run on a repo with no tests produces changes nobody can verify.</p></div>
+</div>
+<div class="spacer"></div>
+<aside>The caps stop a repo from scoring well on paper while missing the one thing a factory cannot do without, which is a way to run the tests. If a real secret is found it is reported by file and line, never by value, and rotating it comes first in the plan.</aside>
+</section>
+<section id="assess-output">
+<div class="head">
+<p class="eyebrow">Step 1 · Assess</p>
+<h2>It writes a report, and a plan Claude Code can follow</h2>
+</div>
+<div class="spacer"></div>
+<div class="cards cols-3">
+<div class="card rise" style="--i:0"><p class="tag">ASSESSMENT.md</p><h3>The report</h3><p class="small">The score and band at the top, evidence for each area, what the tests did when run, the gaps worst first, and what it could not check.</p></div>
+<div class="card rise" style="--i:1"><p class="tag">UPLIFT.md</p><h3>The plan</h3><p class="small">Ordered tasks for an agent in a fresh session: make tests run, pin behaviour, unit tests, UI tests, standards, docs, stories, CI. Each says where, what and how to know it is done.</p></div>
+<div class="card rise" style="--i:2"><p class="tag">score.json</p><h3>The history</h3><p class="small">The latest score, plus score-history.jsonl with one line per assessment, so a re-run shows what improved.</p></div>
+</div>
+<div class="strip rise" style="--i:3"><p>The plan's rules: tests and docs only, one task at a time, run the tests before and after, and never weaken a test to get a green run.</p></div>
+<div class="spacer"></div>
+<aside>All three files go in factory/assessment/ in the assessed repo. The assessor changes no application code. The uplift plan is written so an agent with only that file and the repo can work through it, and it marks the tasks that need an owner's decision as questions rather than guessing.</aside>
+</section>
+<section id="assess-example" class="alt">
+<div class="head">
+<p class="eyebrow">Step 1 · Assess · first real run</p>
+<h2>First real run: 49 out of 100</h2>
+</div>
+<div class="spacer"></div>
+<div class="scorebox">
+<div class="big rise" style="--i:0"><p class="n">49</p><p class="of">/ 100</p><p class="band">Needs work</p></div>
+<div class="bars rise" style="--i:1">
+<div class="bar-row"><p class="lbl">Unit tests</p><div class="track"><div class="fill" style="width:75%"></div></div><p class="pts">15.0 / 20</p></div>
+<div class="bar-row"><p class="lbl">UI tests</p><div class="track"><div class="fill low" style="width:1%"></div></div><p class="pts">0 / 15</p></div>
+<div class="bar-row"><p class="lbl">Characterization tests</p><div class="track"><div class="fill low" style="width:25%"></div></div><p class="pts">3.8 / 15</p></div>
+<div class="bar-row"><p class="lbl">Architecture docs</p><div class="track"><div class="fill" style="width:75%"></div></div><p class="pts">7.5 / 10</p></div>
+<div class="bar-row"><p class="lbl">Coding standards</p><div class="track"><div class="fill low" style="width:50%"></div></div><p class="pts">5.0 / 10</p></div>
+<div class="bar-row"><p class="lbl">User stories</p><div class="track"><div class="fill" style="width:75%"></div></div><p class="pts">7.5 / 10</p></div>
+<div class="bar-row"><p class="lbl">Reproducible build</p><div class="track"><div class="fill low" style="width:50%"></div></div><p class="pts">5.0 / 10</p></div>
+<div class="bar-row"><p class="lbl">Infrastructure, diagrams</p><div class="track"><div class="fill low" style="width:50%"></div></div><p class="pts">2.5 / 5</p></div>
+<div class="bar-row"><p class="lbl">Safety</p><div class="track"><div class="fill low" style="width:50%"></div></div><p class="pts">2.5 / 5</p></div>
+</div>
+</div>
+<div class="spacer"></div>
+<p class="small muted">1612 tests passed in 61 seconds. No browser tests, no diagrams, no CI. Yellow bars are at level 2 or below.</p>
+<aside>This is the repo the factory was first tried on. Its unit tests are good: 1612 passing. Its biggest gaps are the missing browser tests and the lack of tests that record what the routes and reports do today. Five of five documentation claims that were spot-checked were true. No cap applied. The first run of Assess also showed several places where the scoring rules were ambiguous, and those were tightened afterwards.</aside>
+</section>
+<section id="generate">
+<div class="head">
+<p class="eyebrow">Step 2 · Generate</p>
+<h2>The factory is generated into the repo as plain markdown</h2>
+</div>
+<div class="codebox rise" style="--i:0">./foundry/install.sh /path/to/your-repo</div>
+<div class="cards cols-3">
+<div class="card rise" style="--i:1"><p class="tag">factory/roles/</p><h3>Nine roles</h3><p class="small">Spec-writer, builder, four reviewers (security, UX, UI, code), approver, coach and auditor. Each is a markdown file.</p></div>
+<div class="card rise" style="--i:2"><p class="tag">factory/</p><h3>Memory</h3><p class="small">The playbook, lessons, the answer key of past mistakes, metrics, improvement records and audits.</p></div>
+<div class="card rise" style="--i:3"><p class="tag">.claude/ · .agents/</p><h3>Entry points</h3><p class="small">The /factory and /assess commands, for Claude Code and Antigravity, from the same files.</p></div>
+</div>
+<div class="strip rise" style="--i:4"><p>The factory has nothing repo-specific. Your AGENTS.md, tests and stories are what it checks work against, which is why Assess comes first.</p></div>
+<div class="spacer"></div>
+<aside>The installer only adds missing files, so it is safe to run again. Because the roles are plain markdown, the coach can edit them, and both tools pick up the change. Repo-specific state, such as the config, the answer key and the metrics, stays in the repo and is never overwritten by an update.</aside>
+</section>
+<section id="install">
+<div class="head">
+<p class="eyebrow">Get it running</p>
+<h2>Install into any git repo</h2>
+</div>
+<div class="spacer"></div>
+<div class="steps">
+<div class="step rise" style="--i:0"><p class="n">1</p><p class="t">Get the template</p><p class="codebox">git clone https://github.com/lrauhockey/foundry</p></div>
+<div class="step rise" style="--i:1"><p class="n">2</p><p class="t">Install into your repo</p><p class="codebox">./foundry/install.sh /path/to/your-repo</p></div>
+<div class="step rise" style="--i:2"><p class="n">3</p><p class="t">Fill in AGENTS.md</p><p class="codebox">setup · dev server + port · test · build · lint</p></div>
+<div class="step rise" style="--i:3"><p class="n">4</p><p class="t">Commit on main</p><p class="codebox">git add factory .claude .agents .gitignore AGENTS.md</p></div>
+<div class="step rise" style="--i:4"><p class="n">5</p><p class="t">Optional: browser checks</p><p class="codebox">npm i -g agent-browser</p></div>
+</div>
+<div class="spacer"></div>
+<aside>The installer only adds missing files, so it is safe to run again. It adds factory/jobs to .gitignore and writes an AGENTS.md stub if the repo has none. The factory has nothing repo-specific of its own: AGENTS.md is where it learns how to set up, run and test your app.</aside>
+</section>
+<section id="pipeline">
+<div class="head">
+<p class="eyebrow">How it works</p>
+<h2>One feature, from request to main</h2>
+</div>
+<div class="spacer"></div>
+<div class="flow">
+<div class="stage rise" style="--i:0"><h3>Spec</h3><p class="code">spec-writer</p></div>
+<div class="arrow"></div>
+<div class="stage rise" style="--i:1"><h3>Build</h3><p class="code">builder</p></div>
+<div class="arrow"></div>
+<div class="stage wide rise" style="--i:2"><h3>Review</h3><p class="code">security · ux · ui · code</p></div>
+<div class="arrow"></div>
+<div class="stage rise" style="--i:3"><h3>Approve</h3><p class="code">approver</p></div>
+<div class="arrow"></div>
+<div class="stage done rise" style="--i:4"><h3>Merge</h3><p class="code">local main</p></div>
+</div>
+<div class="outcomes four">
+<div class="outcome rise" style="--i:5"><p class="label">ASK</p><p class="small">If the spec needs a decision only you can make, the job pauses before the build.</p></div>
+<div class="outcome warn rise" style="--i:5"><p class="label">CHANGES</p><p class="small">Back to the same builder with the findings. Up to three review rounds.</p></div>
+<div class="outcome rise" style="--i:6"><p class="label">ESCALATE</p><p class="small">Money, auth, deploy config or a decision you have not approved: a person decides.</p></div>
+<div class="outcome ok rise" style="--i:7"><p class="label">RUN ENDS</p><p class="small">A metrics line is written and the coach runs, merged or not. Every fifth run, the auditor too.</p></div>
+</div>
+<div class="spacer"></div>
+<aside>Each job gets its own git worktree and branch, so several can run at once. The four reviewers run together. Any CHANGES verdict sends the work back to the builder. If the spec has questions, the job pauses for your answers before the build. The approver either merges or escalates to you. Either way, the run ends with the coach.</aside>
+</section>
 <section id="thesis" class="statement" data-transition="fade">
 <p class="eyebrow">The thesis</p>
 <h2>A factory that can’t improve itself still needs a person to run it. Fully automatic means self-improving.</h2>
 <p class="lead">Automate the learning loop too, or the human stays in the loop.</p>
 <aside>This is the core argument. You can automate every step of building software, but if the factory can’t learn from its own mistakes, a person has to keep tuning it. So a truly automatic factory must also improve itself.</aside>
 </section>
+<section id="rsi" class="alt">
+<div class="head">
+<p class="eyebrow">Step 3 · Improve</p>
+<h2>A recursively self-improving factory improves its own improvement</h2>
+</div>
+<div class="spacer"></div>
+<div class="steps">
+<div class="step rise" style="--i:0"><p class="n">1</p><p class="t">The factory builds</p><p class="small">Spec, build, review, approve, merge. Every mistake a reviewer finds becomes a test in the answer key.</p></div>
+<div class="step rise" style="--i:1"><p class="n">2</p><p class="t">The coach improves the factory</p><p class="small">After each run it proposes a change to a role, a lessons file or the playbook. A change is kept only if its mistake stops coming back over three runs.</p></div>
+<div class="step rise" style="--i:2"><p class="n">3</p><p class="t">The auditor improves the improving</p><p class="small">Every fifth run it grades the factory itself, never calls it finished, and can propose new agents and skills. Its proposals go through the same trial.</p></div>
+</div>
+<div class="strip rise" style="--i:3"><p>Bounded on purpose: at the top level it never edits the approver, coach, auditor, playbook, config or answer key, and it reverts a change that fails its trial.</p></div>
+<div class="spacer"></div>
+<aside>Recursive here means the same machinery is applied to itself. The loop that builds features is improved by the coach. The coach's rules, and the factory's gaps, are in turn judged by the auditor and by the recurrence of old mistakes. The guardrails matter: the parts that judge changes cannot be rewritten by the changes they are judging.</aside>
+</section>
 <section id="why">
 <div class="head">
-<p class="eyebrow">Why</p>
+<p class="eyebrow">Why it matters</p>
 <h2>Without a learning loop, automation hits a ceiling</h2>
 </div>
 <div class="spacer"></div>
@@ -293,31 +484,6 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="spacer"></div>
 <p class="small muted">From Austin Marchese, “How To Build Self-Improving AI Agents with Claude (Stanford’s Method)”.</p>
 <aside>The learning loop follows a simple method: split the work into a generator, a verifier with an answer key, and a coach that changes one thing at a time. Then pick how much autonomy the coach gets. Keeping these jobs separate stops an agent from grading its own homework.</aside>
-</section>
-<section id="pipeline">
-<div class="head">
-<p class="eyebrow">How it works</p>
-<h2>One feature, from request to main</h2>
-</div>
-<div class="spacer"></div>
-<div class="flow">
-<div class="stage rise" style="--i:0"><h3>Spec</h3><p class="code">spec-writer</p></div>
-<div class="arrow"></div>
-<div class="stage rise" style="--i:1"><h3>Build</h3><p class="code">builder</p></div>
-<div class="arrow"></div>
-<div class="stage wide rise" style="--i:2"><h3>Review</h3><p class="code">security · ux · ui · code</p></div>
-<div class="arrow"></div>
-<div class="stage rise" style="--i:3"><h3>Approve</h3><p class="code">approver</p></div>
-<div class="arrow"></div>
-<div class="stage done rise" style="--i:4"><h3>Merge</h3><p class="code">local main</p></div>
-</div>
-<div class="outcomes">
-<div class="outcome warn rise" style="--i:5"><p class="label">CHANGES</p><p class="small">Back to the same builder with the findings. Up to three review rounds.</p></div>
-<div class="outcome rise" style="--i:6"><p class="label">ESCALATE</p><p class="small">Money, auth, deploy config or a business decision: a person decides.</p></div>
-<div class="outcome ok rise" style="--i:7"><p class="label">RUN ENDS</p><p class="small">A metrics line is written and the coach runs, merged or not.</p></div>
-</div>
-<div class="spacer"></div>
-<aside>Each job gets its own git worktree and branch, so several can run at once. The four reviewers run together. Any CHANGES verdict sends the work back to the builder. The approver either merges or escalates to you. Either way, the run ends with the coach.</aside>
 </section>
 <section id="loop" class="alt">
 <div class="head">
@@ -350,6 +516,23 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="spacer"></div>
 <aside>Start at level 2: the coach proposes and you approve each change. Move to level 3 once you trust it. Guardrails keep level 3 away from the files that control safety and judgment.</aside>
 </section>
+<section id="evidence">
+<div class="head">
+<p class="eyebrow">Why it matters · what the runs showed</p>
+<h2>Nineteen jobs on one repo showed what to fix</h2>
+</div>
+<table class="grid" style="font-size:26px">
+<tr class="top"><th style="width:50%">What the runs showed</th><th style="width:50%">What changed in the factory</th></tr>
+<tr><td>12 of 19 runs stopped for the owner, mostly on questions that were then approved</td><td>A question gate: the spec asks first, and approved answers are not asked again</td></tr>
+<tr><td>One proposal waited for 11 jobs and blocked all learning</td><td>Proposals queue; one change is on trial at a time</td></tr>
+<tr><td>A rule was marked for revert on noisy averages</td><td>Judged by whether its target mistake recurs</td></tr>
+<tr><td>A rule was applied, then reverted after 3 runs when its mistake came back</td><td>The trial works, and it also shows its own limits</td></tr>
+<tr><td>Nothing judged the factory as a whole</td><td>An auditor that lists six open weaknesses and proposes fixes</td></tr>
+</table>
+<div class="strip"><p>Too early to prove: the first runs of the new version are only three jobs, and the security reviewer has not yet asked for a change.</p></div>
+<div class="spacer"></div>
+<aside>These are findings from the first test repo, a Flask app built from 19 user stories and features. The factory proposed eight rules itself. Some were kept, one was reverted and five are waiting behind the change currently on trial. The honest summary is that the loop works and has found real problems, but the number of runs is small.</aside>
+</section>
 <section id="tools" class="alt">
 <div class="head">
 <p class="eyebrow">Two tools</p>
@@ -358,7 +541,7 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="spacer"></div>
 <table class="grid">
 <tr class="top"><th style="width:22%"></th><th style="width:39%">Claude Code</th><th style="width:39%">Antigravity</th></tr>
-<tr><td>Entry point</td><td>.claude/skills/factory</td><td>.agents/skills/factory</td></tr>
+<tr><td>Entry point</td><td>.claude/skills (factory, assess)</td><td>.agents/skills (factory, assess)</td></tr>
 <tr><td>Roles</td><td>One subagent per role</td><td>The agent plays each role in turn</td></tr>
 <tr><td>Reviews</td><td>Four in parallel</td><td>Four one after another</td></tr>
 <tr><td>Browser checks</td><td>agent-browser CLI</td><td>Built-in browser</td></tr>
@@ -367,22 +550,6 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="spacer"></div>
 <aside>Both tools read the same markdown. Only thin adapters differ. Every run records which tool ran it, so the coach can see whether problems cluster in one of them.</aside>
 </section>
-<section id="install">
-<div class="head">
-<p class="eyebrow">Get it running</p>
-<h2>Install into any git repo</h2>
-</div>
-<div class="spacer"></div>
-<div class="steps">
-<div class="step rise" style="--i:0"><p class="n">1</p><p class="t">Get the template</p><p class="codebox">git clone https://github.com/lrauhockey/foundry</p></div>
-<div class="step rise" style="--i:1"><p class="n">2</p><p class="t">Install into your repo</p><p class="codebox">./foundry/install.sh /path/to/your-repo</p></div>
-<div class="step rise" style="--i:2"><p class="n">3</p><p class="t">Fill in AGENTS.md</p><p class="codebox">setup · dev server + port · test · build · lint</p></div>
-<div class="step rise" style="--i:3"><p class="n">4</p><p class="t">Commit on main</p><p class="codebox">git add factory .claude .agents .gitignore AGENTS.md</p></div>
-<div class="step rise" style="--i:4"><p class="n">5</p><p class="t">Optional: browser checks</p><p class="codebox">npm i -g agent-browser</p></div>
-</div>
-<div class="spacer"></div>
-<aside>The installer only adds missing files, so it is safe to run again. It adds factory/jobs to .gitignore and writes an AGENTS.md stub if the repo has none. The factory has nothing repo-specific of its own: AGENTS.md is where it learns how to set up, run and test your app.</aside>
-</section>
 <section id="use" class="alt">
 <div class="head">
 <p class="eyebrow">Run it</p>
@@ -390,8 +557,10 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 </div>
 <div class="spacer"></div>
 <div class="cmds">
+<p class="code">/assess [directory]</p><p class="small">Score a repo for the factory; write the report and uplift plan</p>
 <p class="code">/factory &lt;feature&gt;</p><p class="small">Build one feature, end to end</p>
 <p class="code">/factory next</p><p class="small">Build the first unchecked item in factory/backlog.md</p>
+<p class="code">/factory answer &lt;job-id&gt; &lt;answers&gt;</p><p class="small">Answer the spec’s questions; the job continues</p>
 <p class="code">/factory approve &lt;job-id&gt;</p><p class="small">Merge a job that is waiting for you</p>
 <p class="code">/factory rework &lt;job-id&gt; &lt;note&gt;</p><p class="small">Send it back with your note</p>
 <p class="code">/factory improve</p><p class="small">List the coach’s proposals and recent results</p>
@@ -416,12 +585,12 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <p class="small">Improvements marked scope: kit come back to the template. Repo state (config, lessons-repo.md, cases, metrics) stays put.</p></div>
 <div class="card rise" style="--i:1"><h3>Your first run</h3>
 <ol class="small">
-<li>Pick a repo and install Foundry</li>
-<li>Fill in AGENTS.md</li>
+<li>Run /assess on the repo and work through UPLIFT.md</li>
+<li>Install Foundry and fill in AGENTS.md</li>
 <li>Run a small feature, such as a footer with the current year</li>
 <li>Read the coach’s first proposal and approve or reject it</li>
 </ol>
-<p class="small muted">v1: the scripts are tested; the full loop is ready for its first real run.</p></div>
+<p class="small muted">Tried on one repo so far (19 jobs): the loop works, and it is too early to call it proven.</p></div>
 </div>
 <div class="spacer"></div>
 <aside>Improvements land in the repo where they were learned. Sync-back brings the general ones home to the template, and install --update pushes them out to your other repos. Start small: one feature, then review what the coach proposes.</aside>
