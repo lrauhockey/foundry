@@ -167,6 +167,30 @@ In Claude Code or Antigravity, from the repo root:
 /factory improve note "reviewers must check dark mode"
 ```
 
+### Check a repo before using the factory
+
+```
+/assess [directory]                             score how ready a repo is to be coded by the factory
+```
+
+`/assess` reads a repo, runs its tests if you allow it, and scores it out of 100
+on unit tests, UI (Playwright) tests, characterization tests, architecture
+documentation, coding standards, user stories, infrastructure and diagrams, a
+reproducible build and safety. It asks a few questions it can't settle from the
+files (does it have a UI, what is out of scope, may it run the tests). It writes
+three files to `factory/assessment/` in the assessed repo:
+
+- `ASSESSMENT.md`: the report, with the score and band at the top
+  (`FACTORY READINESS: 62 / 100 — Needs work`), the evidence for each area and
+  the gaps.
+- `UPLIFT.md`: ordered tasks a coding agent can follow in a fresh session to
+  bring the repo up to standard (tests first, then docs, standards and stories).
+- `score.json` and `score-history.jsonl`: the score now, and over time.
+
+A repo with no runnable tests can't score above 50. The tables and caps are in
+`kit/factory/assess.md`. To assess a repo that doesn't have the factory yet, run
+`/assess <path>` from one that does.
+
 Before building, a job pauses if the spec needs something only you can decide: a
 new dependency, a schema change, a product question and the like. What you
 approve there, the approver doesn't stop for again.
@@ -206,9 +230,9 @@ kit/
   factory/   playbook.md  roles/  lessons.md  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
              skills/  audits/
-             backlog.md  dashboard.html
-  .claude/   skills/factory/SKILL.md  agents/*.md
-  .agents/   skills/factory/SKILL.md
+             backlog.md  dashboard.html  assess.md
+  .claude/   skills/{factory,assess}/SKILL.md  agents/*.md
+  .agents/   skills/{factory,assess}/SKILL.md
 ```
 
 Run `tests/test-scripts.sh` after changing the scripts.
