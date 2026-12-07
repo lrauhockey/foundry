@@ -34,6 +34,19 @@ touched_by() {
   done
 }
 
+base_of() {
+  local rel="${1/#.claude\//_claude/}"
+  echo "$repo/factory/.foundry/base/${rel/#.agents\//_agents/}"
+}
+
+# Does the file match any version the template has had?
+is_old_version() {
+  local oid
+  oid="$(git hash-object "$2")"
+  git -C "$here" log --format= --raw --no-abbrev -- "kit/$1" 2>/dev/null |
+    awk -v id="$oid" '$3 == id || $4 == id { found = 1 } END { exit !found }'
+}
+
 changed=0 copied=0
 while IFS= read -r -d '' src; do
   rel="${src#"$kit"/}"
@@ -42,6 +55,20 @@ while IFS= read -r -d '' src; do
   [ -e "$theirs" ] || continue
   cmp -s "$src" "$theirs" && continue
   changed=$((changed + 1))
+  # Never bring back a file that is behind the template: that would undo
+  # changes made here since the repo installed it.
+  base="$(base_of "$rel")"
+  if [ -f "$base" ]; then
+    if cmp -s "$base" "$theirs"; then
+      changed=$((changed - 1)); continue
+    elif ! cmp -s "$base" "$src"; then
+      echo "== $rel   changed both here and in the repo: merge it by hand"
+      continue
+    fi
+  elif is_old_version "$rel" "$theirs"; then
+    echo "== $rel   behind the template, skipped"
+    continue
+  fi
   by="$(touched_by "$rel")"
   echo "== $rel${by:+   ← improvements: $by}"
   [ "$mode" = "--dry-run" ] && continue
@@ -54,7 +81,7 @@ while IFS= read -r -d '' src; do
   copied=$((copied + 1))
 done < <(find "$kit" -type f ! -name '.DS_Store' -print0 | sort -z)
 
-# Agents and skills the repo's factory added, which the template lacks.
+# Lessons, agents and skills the repo's factory added, which the template lacks.
 for f in "$repo"/factory/improvements/*.md; do
   [ -e "$f" ] || continue
   grep -qx 'status: applied' "$f" && grep -qx 'scope: kit' "$f" || continue
@@ -71,9 +98,9 @@ for f in "$repo"/factory/improvements/*.md; do
     mkdir -p "$(dirname "$kit/$rel")"
     cp -p "$repo/$rel" "$kit/$rel"
     copied=$((copied + 1))
-  done < <(sed -n -E 's#^adds:[[:space:]]*((factory/(roles|skills)|\.claude/agents)/[A-Za-z0-9_-]+\.md)[[:space:]]*$#\1#p' "$f")
+  done < <(sed -n -E 's#^adds:[[:space:]]*((factory/(lessons|roles|skills)|\.claude/agents)/[A-Za-z0-9_-]+\.md)[[:space:]]*$#\1#p' "$f")
 done
 
 echo "$changed changed, $copied copied into the template"
-[ "$copied" -gt 0 ] && echo "next: review and commit in $here, then ./install.sh <other-repo> --update"
+[ "$copied" -gt 0 ] && echo "next: review and commit in $here, then bin/foundry update <other-repo> --local"
 exit 0

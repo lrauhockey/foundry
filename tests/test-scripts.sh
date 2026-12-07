@@ -28,6 +28,8 @@ check "9 roles" '[ "$(ls "$repo/factory/roles" | wc -l | tr -d " ")" = 9 ]'
 check "run.sh executable" '[ -x "$repo/factory/answer-key/run.sh" ]'
 check "jobs gitignored" 'grep -qxF "/factory/jobs/" "$repo/.gitignore"'
 check "AGENTS.md stub written" '[ -f "$repo/AGENTS.md" ]'
+check "fresh install is recorded" '[ -f "$repo/factory/.foundry/lock.json" ]'
+check "no base copies the tools would load" '[ -z "$(find "$repo/factory/.foundry" -name .claude -o -name .agents)" ]'
 
 snapshot() { (cd "$repo" && find . -path ./.git -prune -o -type f -print0 | sort -z | xargs -0 shasum) ; }
 snapshot > "$tmp/s1"
@@ -61,9 +63,75 @@ sed -i.bak 's/scope: repo/scope: kit/' "$repo/factory/improvements/002-y.md"
 check "sync-back lists a new kit skill" 'grep -q "zz-test.md (new)" "$tmp/out8"'
 check "dry run adds no file" '[ ! -e "$here/kit/factory/skills/zz-test.md" ]'
 
-"$here/install.sh" "$repo" --update > "$tmp/out5" 2>&1
-check "--update restores role" '! grep -q "kit rule" "$repo/factory/roles/reviewer-ui.md"'
+git -C "$repo" add -A && git -C "$repo" -c user.email=t@t -c user.name=t commit -qm factory
+"$here/install.sh" "$repo" --update > "$tmp/out5" 2>&1 < /dev/null
+check "--update keeps a local role change" 'grep -q "kit rule" "$repo/factory/roles/reviewer-ui.md"'
 check "--update keeps repo lessons" 'grep -q "repo rule" "$repo/factory/lessons-repo.md"'
+
+# --- foundry update -------------------------------------------------------
+# A private copy of the foundry, so the "next release" can be edited freely.
+fnd="$tmp/foundry"
+mkdir -p "$fnd" && cp -R "$here/bin" "$here/kit" "$here/install.sh" "$here/VERSION" "$here/repo-state.txt" "$fnd/"
+g() { git -C "$1" -c user.email=t@t -c user.name=t "${@:2}"; }
+git -C "$fnd" init -q -b main && g "$fnd" add -A && g "$fnd" commit -qm v1
+app="$tmp/app2"
+mkdir -p "$app" && git -C "$app" init -q -b main
+"$fnd/install.sh" "$app" > /dev/null 2>&1
+g "$app" add -A && g "$app" commit -qm factory
+fu() { "$fnd/bin/foundry" "$@" < /dev/null; }
+edit() { sed "$1" "$2" > "$tmp/edit" && cp "$tmp/edit" "$2"; }
+role="$app/factory/roles/reviewer-code.md"
+lesson="$app/factory/lessons/same-check-every-path.md"
+
+fu check "$app" --local > "$tmp/f1" 2>&1
+check "new install is up to date" 'grep -q "up to date" "$tmp/f1"'
+
+# Local edit at the top, a removed lesson; the release edits the bottom.
+{ echo "- local line"; cat "$role"; } > "$tmp/r" && cp "$tmp/r" "$role"
+rm "$lesson" && g "$app" add -A && g "$app" commit -qm local
+echo "- release line" >> "$fnd/kit/factory/roles/reviewer-code.md"
+echo "- reworded" >> "$fnd/kit/factory/lessons/same-check-every-path.md"
+g "$fnd" commit -qam v2
+fu update "$app" --local > "$tmp/f2" 2>&1
+check "update asks before changing" '! grep -q "release line" "$role"'
+fu update "$app" --local --yes > "$tmp/f3" 2>&1
+check "update merges both changes" 'grep -q "local line" "$role" && grep -q "release line" "$role"'
+check "removed lesson stays removed" '[ ! -e "$lesson" ]'
+check "update is logged" 'grep -q "\"event\":\"update\"" "$app/factory/metrics.jsonl"'
+"$fnd/install.sh" "$app" > /dev/null 2>&1
+check "reinstall does not restore a removed lesson" '[ ! -e "$lesson" ]'
+
+# A conflict changes nothing, until it is settled.
+g "$app" add -A && g "$app" commit -qm updated
+edit 's/release line/my own wording/' "$role"
+edit 's/release line/their wording/' "$fnd/kit/factory/roles/reviewer-code.md"
+echo "- extra" >> "$fnd/kit/factory/roles/reviewer-ux.md"
+g "$app" commit -qam mine && g "$fnd" commit -qam v3
+fu update "$app" --local --yes > "$tmp/f4" 2>&1
+check "conflict is reported" 'grep -q "CONFLICT factory/roles/reviewer-code.md" "$tmp/f4"'
+check "conflict changes nothing" 'grep -q "my own wording" "$role" && ! grep -q "<<<<" "$role" && ! grep -q -- "- extra" "$app/factory/roles/reviewer-ux.md"'
+fu update "$app" --local --yes --keep factory/roles/reviewer-code.md > /dev/null 2>&1
+check "--keep settles it" 'grep -q "my own wording" "$role" && grep -q -- "- extra" "$app/factory/roles/reviewer-ux.md"'
+
+# A running job blocks the update.
+g "$app" add -A && g "$app" commit -qm kept
+echo "- more" >> "$fnd/kit/factory/roles/reviewer-ux.md" && g "$fnd" commit -qam v4
+mkdir -p "$app/factory/jobs/001-x" && echo '{"stage":"build"}' > "$app/factory/jobs/001-x/job.json"
+fu update "$app" --local --yes > "$tmp/f5" 2>&1
+check "running job blocks update" 'grep -q "is running" "$tmp/f5"'
+rm -rf "$app/factory/jobs"
+
+# An old install: single lessons.md with a local rule, no record.
+old="$tmp/app3"
+mkdir -p "$old" && git -C "$old" init -q -b main
+"$fnd/install.sh" "$old" > /dev/null 2>&1
+rm -rf "$old/factory/.foundry" "$old/factory/lessons"
+{ echo "# Lessons"; echo; cat "$fnd/kit/factory/lessons/same-check-every-path.md"; echo "- Builds: my local rule"; } > "$old/factory/lessons.md"
+g "$old" add -A && g "$old" commit -qm old
+fu adopt "$old" > /dev/null 2>&1 && fu update "$old" --local --yes > "$tmp/f6" 2>&1
+check "old lessons.md is split" '[ ! -e "$old/factory/lessons.md" ]'
+check "local rule survives the split" 'grep -rq "my local rule" "$old/factory/lessons"'
+check "shipped rule is not duplicated" '[ "$(grep -rl "Specs: when an input" "$old/factory/lessons" | wc -l | tr -d " ")" = 1 ]'
 
 # --- answer key -----------------------------------------------------------
 cases="$repo/factory/answer-key/cases"

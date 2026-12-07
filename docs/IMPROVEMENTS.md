@@ -39,7 +39,7 @@ Proposal numbers are the test repo's `factory/improvements/` records.
 
 | # | Proposed by | Rule | Outcome | In this template |
 | --- | --- | --- | --- | --- |
-| 001 | coach, job 002 | Specs require the same input check on every path that takes the input | Rejected in the test repo, but its line is still in that repo's `lessons.md` | **Yes** (`lessons.md`) |
+| 001 | coach, job 002 | Specs require the same input check on every path that takes the input | Rejected in the test repo, but its line is still in that repo's `lessons.md` | **Yes** (`lessons/same-check-every-path.md`) |
 | 002 | coach, job 005 | Builds fix every instance of a review finding | Applied after 016, **reverted** after 3 runs: target case 004 recurred in job 017 | No |
 | 003 | coach, job 016 | Specs work out every case of a manual docs procedure | Waiting | No |
 | 004 | auditor | The builder reads every answer-key case, not only `build` and `all` | Applied after 019, **on trial** (cases 005, 024, 026, 033) | **Yes** (`roles/builder.md`) |

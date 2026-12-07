@@ -2,10 +2,9 @@
 # Install the self-improving factory into a git repo.
 #
 #   ./install.sh <target-repo>            copy missing files only (safe to re-run)
-#   ./install.sh <target-repo> --update   also overwrite kit-owned files with the
-#                                          template's version (run sync-back.sh
-#                                          first if the repo has improvements
-#                                          you want to keep)
+#   ./install.sh <target-repo> --update   merge in this checkout's version
+#                                          (bin/foundry update --local); keeps
+#                                          the repo's own changes
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -28,27 +27,31 @@ if [ "$(git -C "$target" rev-parse --show-toplevel)" != "$target" ]; then
   exit 1
 fi
 
+if $update && [ -f "$target/factory/playbook.md" ]; then
+  [ -f "$target/factory/.foundry/lock.json" ] || "$here/bin/foundry" adopt "$target"
+  exec "$here/bin/foundry" update "$target" --local
+fi
+fresh=false
+[ -f "$target/factory/playbook.md" ] || fresh=true
+
 is_repo_state() {
   grep -qxF "$1" <(grep -v '^#' "$here/repo-state.txt" | sed '/^$/d')
 }
 
-added=0 updated=0 kept=0
+added=0 kept=0
 while IFS= read -r -d '' src; do
   rel="${src#"$kit"/}"
   dst="$target/$rel"
+  base="${rel/#.claude\//_claude/}"
+  base="$target/factory/.foundry/base/${base/#.agents\//_agents/}"
   if [ ! -e "$dst" ]; then
+    [ -e "$base" ] && continue # installed before and removed on purpose
     mkdir -p "$(dirname "$dst")"
     cp -p "$src" "$dst"
     echo "  add     $rel"
     added=$((added + 1))
-  elif cmp -s "$src" "$dst"; then
-    :
-  elif $update && ! is_repo_state "$rel"; then
-    cp -p "$src" "$dst"
-    echo "  update  $rel"
-    updated=$((updated + 1))
-  else
-    is_repo_state "$rel" || echo "  keep    $rel (differs from template; --update overwrites it)"
+  elif ! cmp -s "$src" "$dst"; then
+    is_repo_state "$rel" || echo "  keep    $rel (differs from template; --update merges it)"
     kept=$((kept + 1))
   fi
 done < <(find "$kit" -type f ! -name '.DS_Store' -print0 | sort -z)
@@ -101,5 +104,9 @@ if ! git -C "$target" show-ref --verify --quiet "refs/heads/$base"; then
   echo "          ($base). Set base_branch in factory/config.json."
 fi
 
-echo "done: $added added, $updated updated, $kept kept"
+if $fresh; then
+  "$here/bin/foundry" adopt "$target" --fresh
+fi
+
+echo "done: $added added, $kept kept"
 echo "next: commit factory/, .claude/, .agents/ and .gitignore in $target, then run /factory <feature>"

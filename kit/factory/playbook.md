@@ -96,11 +96,12 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 <repo>/factory/config.json                    improvement_level, max_resumes, port_base
 <repo>/factory/backlog.md                     queue for /factory next
 <repo>/factory/stories/<id>-<slug>.md         user stories the backlog points to
-<repo>/factory/lessons.md                     learned rules for any repo (kit scope)
+<repo>/factory/lessons/<slug>.md              learned rules for any repo, one per file (kit scope)
 <repo>/factory/lessons-repo.md                learned rules for this repo
 <repo>/factory/metrics.jsonl                  finished runs and approvals (you write it)
 <repo>/factory/answer-key/cases/*.md          past mistakes, as tests (coach writes)
 <repo>/factory/answer-key/run.sh              runs the cases' check commands
+<repo>/factory/.foundry/                      what was installed (`foundry` writes it; leave it alone)
 <repo>/factory/improvements/*.md              proposed and applied self-changes
 <repo>/factory/skills/*.md                    added skills
 <repo>/factory/audits/<NNN>.md                audits of the factory (auditor writes)
@@ -400,9 +401,10 @@ the exception: apply it anyway.
    Replace block, append the With text to the end of the target.
    If the Replace text doesn't occur exactly once, set nothing, tell the user
    the proposal no longer applies, and stop.
-   A proposal with `kind: new-agent` or `new-skill` has `### New file: <path>`
-   blocks instead. Each path must also be an `adds:` line, sit in
-   `factory/roles/`, `factory/skills/` or `.claude/agents/`, and not exist yet;
+   A proposal with `kind: new-lesson`, `new-agent` or `new-skill` has
+   `### New file: <path>` blocks instead. Each path must also be an `adds:` line, sit in
+   `factory/lessons/`, `factory/roles/`, `factory/skills/` or `.claude/agents/`,
+   and not exist yet;
    otherwise change nothing, tell the user, and stop.
 2. Make the edit to the target, or create every new file. Set `status: applied` and `applied_after:` to
    the job id of the newest run line (one without `event`) in `metrics.jsonl`.
@@ -411,8 +413,10 @@ the exception: apply it anyway.
 ### Improve: revert
 
 Apply the change the other way round: replace the With text with the Replace
-text (or delete the appended With text). For a new agent or skill, delete the
-files in its `adds:` lines. Set `status: reverted`, then
+text (or delete the appended With text). For a new lesson, agent or skill, delete
+the files in its `adds:` lines. An old record may target `factory/lessons.md`,
+which is now one file per rule: delete the file in `factory/lessons/` that holds
+its With text. Set `status: reverted`, then
 **Improve: commit** with message `factory: revert improvement <id>`.
 
 ### Improve: commit

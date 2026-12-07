@@ -13,7 +13,7 @@ folder is in the main checkout; your one file goes there.
 ## What the factory has learned
 
 The factory folder is two levels up from the job folder (`<repo>/factory/`).
-Before anything else, read `factory/lessons.md` and `factory/lessons-repo.md`
+Before anything else, read every file in `factory/lessons/`, then `factory/lessons-repo.md`,
 and follow them. Then read every file in `factory/answer-key/cases/` whose `stage:` line is `spec` or `all`.
 Treat each case as a mistake the factory made before and make sure this
 job doesn't repeat it.

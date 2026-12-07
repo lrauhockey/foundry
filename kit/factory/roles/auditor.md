@@ -13,7 +13,7 @@ was wrong.
 
 ## What the factory has learned
 
-Read `factory/lessons.md` and `factory/lessons-repo.md` first and follow them.
+Read every file in `factory/lessons/`, then `factory/lessons-repo.md`, first and follow them.
 
 ## Read
 

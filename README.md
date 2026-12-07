@@ -87,7 +87,7 @@ All instructions live in plain markdown that both tools read:
 
 - `factory/playbook.md`: the orchestrator's procedure.
 - `factory/roles/<role>.md`: one file per role, nine to start with.
-- `factory/lessons.md`: learned rules for any repo.
+- `factory/lessons/`: learned rules for any repo, one file each.
 - `factory/lessons-repo.md`: learned rules for this repo.
 
 The tool-specific files are thin adapters that point at them:
@@ -124,19 +124,44 @@ Then, in that repo:
 
 ## Update an installed repo
 
-Finish any job in progress first. Check for local changes you would overwrite,
-then update and commit:
+For several projects, teams and troubleshooting, see
+[docs/MULTIPLE-PROJECTS.md](docs/MULTIPLE-PROJECTS.md).
+
+Run these from this repo. `check` fetches the GitHub master (`origin/main`) and
+says what would change:
 
 ```bash
-git pull                                       # in this repo
-./sync-back.sh /path/to/your-repo --dry-run    # files that differ from the template
-./install.sh /path/to/your-repo --update
+bin/foundry check  /path/to/your-repo     # what an update would change
+bin/foundry diff   /path/to/your-repo     # the same, as a diff
+bin/foundry update /path/to/your-repo     # apply it; asks first
 ```
 
-In your repo, commit `factory/`, `.claude/` and `.agents/`, and start a new
-session so new agents load. `--update` overwrites kit-owned files, `lessons.md`
-included, and leaves repo state alone. To keep a local improvement, bring it
-back with `sync-back.sh` first.
+| Option | Meaning |
+| --- | --- |
+| `--local` | Take the files in this checkout instead of the GitHub master |
+| `--ref <ref>` | Take the kit at any other branch, tag or commit |
+| `--keep <file>` / `--take <file>` | Settle a conflict with your version, or the kit's |
+
+An update merges the kit's changes with the ones your factory made to itself.
+If they overlap, nothing is changed until you settle each file; no conflict
+markers are ever written into instructions. A lesson you removed stays removed.
+It refuses while a job is running or factory files are uncommitted, and warns
+when a rule is on trial. Updates are instructions your agents will execute, so
+read the diff; files that change gates or tools are marked.
+
+Afterwards commit `factory/`, `.claude/` and `.agents/`, and start a new session
+so new agents load. Teammates get the update with an ordinary `git pull`.
+
+`factory/.foundry/` records what was installed; commit it. A repo installed
+before this existed needs it once:
+
+```bash
+bin/foundry adopt /path/to/your-repo
+```
+
+`adopt` matches the repo's files against this repo's history, so use a full
+clone. An old `factory/lessons.md` is split into `factory/lessons/` by the first
+update, keeping your own rules.
 
 ## Settings
 
@@ -211,23 +236,26 @@ Improvements land in the repo where they were learned. To share them:
 ```bash
 ./sync-back.sh /path/to/your-repo --dry-run   # what differs, and which improvement changed it
 ./sync-back.sh /path/to/your-repo             # review each diff, copy the ones you want
-./install.sh /path/to/other-repo --update     # push template changes into another repo
+bin/foundry update /path/to/other-repo --local  # push template changes into another repo
 ```
 
-Kit-owned files (roles, playbook, `lessons.md`, adapters, dashboard, `run.sh`)
+`sync-back.sh` skips a file that is only behind the template, and leaves one
+that changed on both sides for you to merge by hand.
+
+Kit-owned files (roles, playbook, `lessons/`, adapters, dashboard, `run.sh`)
 move between repos. Repo state never does: config, `lessons-repo.md`, backlog,
 metrics, answer-key cases, audits and improvement records (see `repo-state.txt`).
-Added agents and skills come back when their improvement is `scope: kit`.
+Added lessons, agents and skills come back when their improvement is `scope: kit`.
 Skip diffs from improvements marked `scope: repo`. Then note what came back, and
 why, in `docs/IMPROVEMENTS.md`.
 
 ## Layout
 
 ```
-install.sh, sync-back.sh, repo-state.txt, tests/test-scripts.sh
-docs/IMPROVEMENTS.md
+install.sh, sync-back.sh, bin/foundry, VERSION, repo-state.txt, tests/test-scripts.sh
+docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md
 kit/
-  factory/   playbook.md  roles/  lessons.md  lessons-repo.md  config.json
+  factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
              skills/  audits/
              backlog.md  dashboard.html  assess.md

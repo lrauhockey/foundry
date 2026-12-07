@@ -13,9 +13,10 @@ you read and write is in the main checkout, under `<repo>/factory/`.
    `rework-*.md`, every `round-*/review-*.md`, `decision.md`.
 3. `factory/metrics.jsonl`: one JSON line per finished run, and the last line is
    this run. A line with `"event"` is not a run: `approved` records that the user
-   merged an escalated job as it was, `audit` that the factory was audited.
+   merged an escalated job as it was, `audit` that the factory was audited,
+   `update` that the factory was updated from the kit.
 4. Every file in `factory/answer-key/cases/` and `factory/improvements/`.
-5. `factory/lessons.md`, `factory/lessons-repo.md`, `factory/playbook.md` and
+5. `factory/lessons/*.md`, `factory/lessons-repo.md`, `factory/playbook.md` and
    `factory/roles/*.md` and `factory/skills/*.md`: what the factory is told today.
 
 ## 1. Answer key: every mistake becomes a test
@@ -88,6 +89,9 @@ Append:
 <keep | revert>: <the runs counted, and where a target recurred or the before → after values>
 ```
 
+An `"event":"update"` line among those runs means the kit changed during the
+trial: judge as above, and say so in the Result.
+
 If it is `revert`, change its `status:` line to `revert-proposed`. With fewer
 than 3 runs, leave it alone.
 
@@ -102,8 +106,9 @@ Otherwise look for the single change most likely to stop a repeat of this
 run's mistakes or of a pattern across recent runs: the same reviewer asking
 for the same kind of fix, a case that keeps recurring, rounds creeping up, the
 same question or escalation reason, escalations the user approves unchanged.
-Prefer, in order: a line in `lessons.md` or `lessons-repo.md`, then a sentence
-in one role file, then the playbook. Make the change small: one rule, a few
+Prefer, in order: a lesson (a new file in `factory/lessons/`, or a line in
+`lessons-repo.md` for a rule about this codebase only), then a sentence in one
+role file, then the playbook. Make the change small: one rule, a few
 lines. If nothing is worth changing, propose nothing and say so.
 
 Write `factory/improvements/<NNN>-<slug>.md`, numbering after the highest
@@ -138,9 +143,12 @@ What should stop recurring, or change in `measure`, over the next 3 runs.
 - `scope: kit` when the change would help any repo (it goes back to the
   template); `repo` when it depends on this codebase. Changes to
   `lessons-repo.md` or to the repo's `AGENTS.md` are always `repo`.
+- A new lesson has `kind: new-lesson` and `adds: factory/lessons/<slug>.md` in
+  place of `target:`, and its `## Change` is `### New file: <path>` followed by
+  the file in a fenced block: one rule, as a `- ` bullet. Its scope is `kit`.
 - The Replace text must occur exactly once in the target, so the change can be
   applied mechanically.
-- You propose edits only. New agents and skills are the auditor's.
+- You propose edits and lessons only. New agents and skills are the auditor's.
 - Never target `factory/roles/coach.md`, `factory/roles/auditor.md`, `factory/config.json` or the answer
   key.
 
