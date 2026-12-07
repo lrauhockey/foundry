@@ -125,7 +125,8 @@ Then, in that repo:
 ## Update an installed repo
 
 To do this in a browser, for all your projects, run `bin/foundry web` and open
-`http://127.0.0.1:5190`. For several projects, teams and troubleshooting, see
+`http://127.0.0.1:5190`. For what accepting an update means, how to undo one,
+several projects, teams and troubleshooting, see
 [docs/MULTIPLE-PROJECTS.md](docs/MULTIPLE-PROJECTS.md).
 
 Run these from this repo. `check` fetches the GitHub master (`origin/main`) and

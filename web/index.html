@@ -229,6 +229,10 @@ async function refreshReview() {
   warnings.replaceChildren();
   for (const name of info.trial) warnings.append(el("p", `${name} is still on trial; this update may affect its result.`, "quiet"));
 
+  if (info.conflicts.length) warnings.append(el("p",
+    "Each choice covers the whole file. Keep mine drops all the kit's changes to it, and you won't be asked about them again. " +
+    "Take the kit's drops all your changes to it, including rules your factory added.", "quiet"));
+
   const body = $("changes");
   body.replaceChildren();
   const row = (...cells) => { const tr = el("tr"); tr.append(...cells); body.append(tr); };

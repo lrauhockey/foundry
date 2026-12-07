@@ -123,6 +123,84 @@ It can rewrite the instructions your agents follow, so it listens only on this
 machine, refuses other host names, and needs the token in the page it served.
 Don't put it behind a proxy or a shared server: it has no sign-in.
 
+## Accepting an update
+
+This applies to **Apply update** on the page and to `foundry update`.
+
+### What you are accepting
+
+The factory is a set of written instructions. Accepting an update changes what
+your agents are told to do from their next session: how they build, review,
+approve and learn. Your application code is never touched. Read the diff as you
+would a change to your build pipeline, above all the files marked
+**changes gates or tools**.
+
+### A walk through the page
+
+1. **Check for updates.** Each project shows **Up to date**, a number of changes
+   waiting, or conflicts.
+2. **Review update.** You get the list of files, then the diff. In the diff,
+   `-` lines are what you have and `+` lines are what you would get. Nothing has
+   changed yet.
+3. **Settle any conflicts** (below).
+4. Tick **I have read the changes**, then **Apply update**.
+5. In the project: `git diff`, then commit `factory/`, `.claude/` and
+   `.agents/`.
+6. Start a new agent session there.
+
+### What Apply does
+
+- Writes the listed files. Where you and the kit changed **different** lines of a
+  file, it holds both.
+- Updates the record in `factory/.foundry/`.
+- Adds an `update` line to `factory/metrics.jsonl`.
+
+It does not commit or push. Until you commit and push, only your copy has the
+update.
+
+### Settling a conflict
+
+A conflict means you and the kit changed the same lines. The choice covers the
+**whole file**:
+
+| Choice | Result | What you give up |
+| --- | --- | --- |
+| **Keep mine** (`--keep`) | Your file stays exactly as it is | All of the kit's changes to that file in this update. You won't be asked about them again |
+| **Take the kit's** (`--take`) | The kit's file replaces yours | All your changes to that file, including rules your factory added to it |
+
+To have both, note what the other side changed (the diff, before you apply),
+choose one, then edit the file by hand before you commit.
+
+If you take the kit's version of a file that one of your improvements changed,
+its record in `factory/improvements/` still says `applied`. Change it to
+`reverted`, or put the rule back.
+
+### Rules on trial
+
+A warning such as "004 is still on trial" means your factory is testing one of
+its own changes over three runs. You can still update, but you won't know whether
+the result came from the rule or the update. Waiting is cleaner.
+
+### Undo
+
+Before you commit, in the project:
+
+```bash
+git stash push -u -- factory .claude .agents
+```
+
+This sets the update aside, along with any other uncommitted files in those
+folders; `git stash pop` brings them back. After you commit, use
+`git revert <commit>`. Either way the update is offered again at the next check.
+
+### Not the same as approving an improvement
+
+| | Foundry update | Improvement |
+| --- | --- | --- |
+| Comes from | The main foundry | This project's own coach or auditor |
+| Accept it with | **Apply update** or `foundry update` | `/factory improve approve <id>` in the project |
+| Tested | No trial: your reading of the diff is the check | Three runs, then kept or reverted |
+
 ## Working as a team
 
 - **One person updates a project** and commits. Everyone else gets it with
