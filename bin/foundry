@@ -5,6 +5,10 @@
     foundry check  <repo>    say what an update would change
     foundry diff   <repo>    show those changes as a diff
     foundry update <repo>    apply them (asks first; all or nothing)
+    foundry add    <repo>    put a project on your list (adopt and install do too)
+    foundry remove <repo>    take it off the list
+    foundry projects         every project on the list and what is waiting
+    foundry web              the same in a browser, on this machine only
 
 Updates come from this checkout's origin/main (the GitHub master), fetched each
 time. --local uses this checkout's files instead, --ref <ref> any other commit.
@@ -14,7 +18,9 @@ import argparse
 import datetime
 import difflib
 import hashlib
+import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -27,6 +33,8 @@ SENSITIVE = (
     "factory/roles/auditor.md", "factory/answer-key/run.sh", ".claude/", ".agents/",
 )
 ACTIVE_STAGES = {"spec", "build", "review", "approve"}
+# This machine's project list. Paths are private, so it lives outside the repo.
+USER = Path(os.environ.get("FOUNDRY_HOME") or Path.home() / ".foundry")
 
 
 class Stop(Exception):
@@ -95,12 +103,12 @@ class Source:
         self.name = ref or "local checkout"
 
 
-def open_source(args):
-    if args.local:
+def open_source(local=False, ref=None, fetch=True):
+    if local:
         return Source(None)
-    if args.ref:
-        return Source(args.ref)
-    if git("fetch", "--quiet", "origin", check=False).returncode:
+    if ref:
+        return Source(ref)
+    if fetch and git("fetch", "--quiet", "origin", check=False).returncode:
         raise Stop("can't fetch from origin. Use --local to update from this checkout.")
     return Source("origin/main")
 
@@ -202,10 +210,7 @@ def adopt(repo):
     shown = git("show", f"{commit}:VERSION", check=False)
     version = shown.stdout.decode().strip() if shown.returncode == 0 else "unversioned"
     save_lock(repo, version, commit, "adopted", base)
-    print(f"adopted {repo.name}: closest to {version} ({commit[:7]})")
-    for rel in unsure:
-        print(f"  local changes  {rel}  (kept and merged by updates)")
-    print("commit factory/.foundry/ so your teammates get the same record")
+    return version, commit, unsure
 
 
 # --- plan an update ---------------------------------------------------------
@@ -291,20 +296,8 @@ def plan(repo, source, keep=(), take=()):
     return writes, notes, conflicts
 
 
-def describe(repo, writes):
-    for rel in sorted(writes):
-        new, mine = writes[rel], read(repo / rel)
-        if new is None:
-            kind = "delete"
-        elif mine is None:
-            kind = "add"
-        else:
-            kind = "update"
-        flag = "  ← changes gates or tools, read this one" if rel.startswith(SENSITIVE) else ""
-        print(f"  {kind:7}  {rel}{flag}")
-
-
-def report(repo, source, keep=(), take=()):
+def preview(repo, source, keep=(), take=()):
+    """What an update would do, without doing it."""
     lock = load_lock(repo)
     if not lock:
         raise Stop(f"{repo.name} isn't adopted yet: run `foundry adopt {repo}` first.")
@@ -313,16 +306,47 @@ def report(repo, source, keep=(), take=()):
             "merge-base", "--is-ancestor", source.commit, installed, check=False).returncode:
         raise Stop(f"{repo.name} is newer ({installed[:7]}) than {source.name} ({source.commit[:7]}).")
     writes, notes, conflicts = plan(repo, source, keep, take)
-    print(f"{repo.name}: {lock['version']} ({installed[:7]}) → "
-          f"{source.name} {source.version} ({source.commit[:7]})")
-    if not writes and not conflicts:
+    changes, digest = [], hashlib.sha1(source.commit.encode())
+    for rel in sorted(writes):
+        new, mine = writes[rel], read(repo / rel)
+        kind = "delete" if new is None else "add" if mine is None else "update"
+        changes.append({"file": rel, "kind": kind, "sensitive": rel.startswith(SENSITIVE)})
+        digest.update(f"{rel}\0{kind}\0".encode() + (mine or b"") + b"\0" + (new or b""))
+    return {
+        "version": lock["version"], "commit": installed[:7],
+        "to_version": source.version, "to_commit": source.commit[:7], "source": source.name,
+        "changes": changes, "notes": notes,
+        "conflicts": [{"file": rel, "why": why} for rel, why in conflicts],
+        # Names exactly what was shown, so only that can be applied.
+        "digest": digest.hexdigest(), "writes": writes,
+    }
+
+
+def diff_text(repo, writes):
+    out = []
+    for rel in sorted(writes):
+        before = (read(repo / rel) or b"").decode(errors="replace")
+        after = (writes[rel] or b"").decode(errors="replace")
+        out.extend(line if line.endswith("\n") else line + "\n" for line in difflib.unified_diff(
+            before.splitlines(True), after.splitlines(True), f"yours/{rel}", f"new/{rel}"))
+    return "".join(out)
+
+
+def report(repo, source, keep=(), take=()):
+    info = preview(repo, source, keep, take)
+    print(f"{repo.name}: {info['version']} ({info['commit']}) → "
+          f"{info['source']} {info['to_version']} ({info['to_commit']})")
+    if not info["changes"] and not info["conflicts"]:
         print("up to date")
-    describe(repo, writes)
-    for note in notes:
+    for change in info["changes"]:
+        flag = "  ← changes gates or tools, read this one" if change["sensitive"] else ""
+        print(f"  {change['kind']:7}  {change['file']}{flag}")
+    for note in info["notes"]:
         print(f"  {note}")
-    for rel, why in conflicts:
-        print(f"  CONFLICT {rel}  ({why}); rerun with --keep {rel} or --take {rel}")
-    return writes, conflicts
+    for conflict in info["conflicts"]:
+        rel = conflict["file"]
+        print(f"  CONFLICT {rel}  ({conflict['why']}); rerun with --keep {rel} or --take {rel}")
+    return info
 
 
 # --- apply ------------------------------------------------------------------
@@ -351,19 +375,9 @@ def on_trial(repo):
     return waiting
 
 
-def update(repo, source, args):
-    writes, conflicts = report(repo, source, args.keep, args.take)
-    if conflicts:
-        raise Stop("nothing was changed")
+def apply_update(repo, source, writes):
     if writes:
         check_safe(repo)
-        for name in on_trial(repo):
-            print(f"note: {name} is still on trial; this update may affect its result")
-        if not args.yes:
-            if not sys.stdin.isatty():
-                raise Stop("nothing was changed: run it in a terminal, or pass --yes after reading the diff")
-            if input("apply? [y/N] ").strip().lower() != "y":
-                raise Stop("nothing was changed")
         for rel, data in writes.items():
             if data is None:
                 (repo / rel).unlink(missing_ok=True)
@@ -374,45 +388,166 @@ def update(repo, source, args):
                                   "version": source.version, "commit": source.commit[:7]},
                                  separators=(",", ":")) + "\n")
     save_lock(repo, source.version, source.commit, source.name, source.files)
-    if writes:
+
+
+def update(repo, source, args):
+    info = report(repo, source, args.keep, args.take)
+    if info["conflicts"]:
+        raise Stop("nothing was changed")
+    if info["writes"]:
+        check_safe(repo)
+        for name in on_trial(repo):
+            print(f"note: {name} is still on trial; this update may affect its result")
+        if not args.yes:
+            if not sys.stdin.isatty():
+                raise Stop("nothing was changed: run it in a terminal, or pass --yes after reading the diff")
+            if input("apply? [y/N] ").strip().lower() != "y":
+                raise Stop("nothing was changed")
+    apply_update(repo, source, info["writes"])
+    if info["writes"]:
         print("updated. Review with git diff, commit factory/ .claude/ .agents/, "
               "and start a new session so new agents load.")
 
 
+# --- projects ---------------------------------------------------------------
+
+def projects():
+    data = read(USER / "projects.json")
+    return json.loads(data) if data else []
+
+
+def save_projects(paths):
+    USER.mkdir(parents=True, exist_ok=True)
+    (USER / "projects.json").write_text(json.dumps(sorted(set(paths)), indent=2) + "\n")
+
+
+def add_project(path):
+    repo = find_repo(path)
+    save_projects(projects() + [str(repo)])
+    return repo
+
+
+def remove_project(path):
+    gone = str(Path(path).resolve())
+    if gone not in projects():
+        raise Stop(f"{gone} isn't on your list")
+    save_projects([p for p in projects() if p != gone])
+
+
+def project_status(path, source):
+    repo = Path(path)
+    row = {"path": path, "name": repo.name, "state": "missing", "detail": "no factory found here",
+           "version": None, "commit": None, "changes": 0, "conflicts": 0, "score": None,
+           "trial": [], "uncommitted": 0}
+    if not (repo / "factory" / "playbook.md").is_file():
+        return row
+    try:
+        score = read(repo / "factory" / "assessment" / "score.json")
+        row["score"] = json.loads(score).get("score") if score else None
+        row["trial"] = on_trial(repo)
+        dirty = git("status", "--porcelain", "--", "factory", ".claude", ".agents", cwd=repo, check=False)
+        row["uncommitted"] = len(dirty.stdout.decode().splitlines())
+        lock = load_lock(repo)
+        if not lock:
+            return {**row, "state": "unadopted", "detail": "not adopted yet"}
+        row["version"], row["commit"] = lock["version"], lock["commit"][:7]
+        if source is None:
+            return {**row, "state": "unknown", "detail": "no source to compare with"}
+        info = preview(repo, source)
+    except (Stop, ValueError, OSError) as why:
+        return {**row, "state": "blocked", "detail": str(why)}
+    row["changes"], row["conflicts"] = len(info["changes"]), len(info["conflicts"])
+    state = "conflict" if row["conflicts"] else "behind" if row["changes"] else "current"
+    return {**row, "state": state, "detail": ""}
+
+
+def foundry_status():
+    """How this checkout compares with the main repo, as of the last fetch."""
+    def out(*args):
+        done = git(*args, check=False)
+        return done.stdout.decode().strip() if done.returncode == 0 else None
+    counts = out("rev-list", "--left-right", "--count", "HEAD...origin/main")
+    ahead, behind = map(int, counts.split()) if counts else (None, None)
+    return {"branch": out("branch", "--show-current"), "commit": out("rev-parse", "--short", "HEAD"),
+            "version": (HOME / "VERSION").read_text().strip(), "remote": out("remote", "get-url", "origin"),
+            "ahead": ahead, "behind": behind, "dirty": bool(out("status", "--porcelain"))}
+
+
+def pull_foundry():
+    status = foundry_status()
+    if status["branch"] != "main":
+        raise Stop(f"this checkout is on {status['branch']}, not main")
+    if status["dirty"]:
+        raise Stop("this checkout has uncommitted changes")
+    git("pull", "--ff-only", "--quiet", "origin", "main")
+
+
+def web(port):
+    spec = importlib.util.spec_from_file_location("foundry_web", HOME / "web" / "server.py")
+    server = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(server)
+    server.serve(sys.modules[__name__], port)
+
+
+def list_projects(source):
+    if not projects():
+        print("no projects yet: foundry add <repo>")
+    for path in projects():
+        row = project_status(path, source)
+        what = {"current": "up to date", "behind": f"{row['changes']} changes waiting",
+                "conflict": f"{row['conflicts']} conflicts"}.get(row["state"], row["detail"])
+        version = f"{row['version']} ({row['commit']})" if row["version"] else "-"
+        score = f"score {row['score']}" if row["score"] is not None else "not assessed"
+        print(f"{row['name']:24} {version:20} {what:28} {score}\n  {path}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["adopt", "check", "diff", "update"])
+    parser.add_argument("command", choices=["adopt", "check", "diff", "update",
+                                            "add", "remove", "projects", "web"])
     parser.add_argument("repo", nargs="?", default=".")
     parser.add_argument("--local", action="store_true", help="use this checkout's files")
     parser.add_argument("--ref", help="use the kit at this commit")
     parser.add_argument("--keep", action="append", default=[], metavar="FILE", help="settle a conflict your way")
     parser.add_argument("--take", action="append", default=[], metavar="FILE", help="settle a conflict the kit's way")
     parser.add_argument("--yes", action="store_true", help="update without asking")
+    parser.add_argument("--port", type=int, default=5190, help="port for web (default 5190)")
     parser.add_argument("--fresh", action="store_true", help=argparse.SUPPRESS)  # used by install.sh
     args = parser.parse_args()
     try:
-        repo = find_repo(args.repo)
-        if args.command == "adopt":
+        if args.command == "web":
+            web(args.port)
+        elif args.command == "remove":
+            remove_project(args.repo)
+        elif args.command == "add":
+            print(f"added {add_project(args.repo)}")
+        elif args.command == "projects":
+            list_projects(open_source(args.local, args.ref))
+        elif args.command == "adopt":
+            repo = find_repo(args.repo)
             if load_lock(repo):
                 raise Stop(f"{repo.name} is already adopted")
             if args.fresh:
                 source = Source(None)
                 save_lock(repo, source.version, source.commit, "install", source.files)
             else:
-                adopt(repo)
-            return 0
-        source = open_source(args)
-        if args.command == "update":
-            update(repo, source, args)
-            return 0
-        writes, conflicts = report(repo, source, args.keep, args.take)
-        if args.command == "diff":
-            for rel in sorted(writes):
-                before = (read(repo / rel) or b"").decode(errors="replace")
-                after = (writes[rel] or b"").decode(errors="replace")
-                sys.stdout.writelines(difflib.unified_diff(
-                    before.splitlines(True), after.splitlines(True), f"yours/{rel}", f"new/{rel}"))
-        return 1 if conflicts else 0
+                version, commit, unsure = adopt(repo)
+                print(f"adopted {repo.name}: closest to {version} ({commit[:7]})")
+                for rel in unsure:
+                    print(f"  local changes  {rel}  (kept and merged by updates)")
+                print("commit factory/.foundry/ so your teammates get the same record")
+            add_project(repo)
+        else:
+            repo = find_repo(args.repo)
+            source = open_source(args.local, args.ref)
+            if args.command == "update":
+                update(repo, source, args)
+                return 0
+            info = report(repo, source, args.keep, args.take)
+            if args.command == "diff":
+                sys.stdout.write(diff_text(repo, info["writes"]))
+            return 1 if info["conflicts"] else 0
+        return 0
     except Stop as why:
         print(f"foundry: {why}", file=sys.stderr)
         return 1

@@ -124,7 +124,8 @@ Then, in that repo:
 
 ## Update an installed repo
 
-For several projects, teams and troubleshooting, see
+To do this in a browser, for all your projects, run `bin/foundry web` and open
+`http://127.0.0.1:5190`. For several projects, teams and troubleshooting, see
 [docs/MULTIPLE-PROJECTS.md](docs/MULTIPLE-PROJECTS.md).
 
 Run these from this repo. `check` fetches the GitHub master (`origin/main`) and
@@ -252,7 +253,7 @@ why, in `docs/IMPROVEMENTS.md`.
 ## Layout
 
 ```
-install.sh, sync-back.sh, bin/foundry, VERSION, repo-state.txt, tests/test-scripts.sh
+install.sh, sync-back.sh, bin/foundry, web/, VERSION, repo-state.txt, tests/test-scripts.sh
 docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md
 kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json

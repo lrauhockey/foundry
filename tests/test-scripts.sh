@@ -4,7 +4,9 @@ set -uo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+web_pid=""
+trap '[ -n "$web_pid" ] && kill "$web_pid" 2>/dev/null; rm -rf "$tmp"' EXIT
+export FOUNDRY_HOME="$tmp/home"   # never touch the real project list
 fails=0
 ok()   { echo "ok   $1"; }
 bad()  { echo "FAIL $1"; fails=$((fails + 1)); }
@@ -71,7 +73,7 @@ check "--update keeps repo lessons" 'grep -q "repo rule" "$repo/factory/lessons-
 # --- foundry update -------------------------------------------------------
 # A private copy of the foundry, so the "next release" can be edited freely.
 fnd="$tmp/foundry"
-mkdir -p "$fnd" && cp -R "$here/bin" "$here/kit" "$here/install.sh" "$here/VERSION" "$here/repo-state.txt" "$fnd/"
+mkdir -p "$fnd" && cp -R "$here/bin" "$here/web" "$here/kit" "$here/install.sh" "$here/VERSION" "$here/repo-state.txt" "$fnd/"
 g() { git -C "$1" -c user.email=t@t -c user.name=t "${@:2}"; }
 git -C "$fnd" init -q -b main && g "$fnd" add -A && g "$fnd" commit -qm v1
 app="$tmp/app2"
@@ -132,6 +134,39 @@ fu adopt "$old" > /dev/null 2>&1 && fu update "$old" --local --yes > "$tmp/f6" 2
 check "old lessons.md is split" '[ ! -e "$old/factory/lessons.md" ]'
 check "local rule survives the split" 'grep -rq "my local rule" "$old/factory/lessons"'
 check "shipped rule is not duplicated" '[ "$(grep -rl "Specs: when an input" "$old/factory/lessons" | wc -l | tr -d " ")" = 1 ]'
+
+# --- projects and web -----------------------------------------------------
+check "install puts a project on the list" 'grep -q "/app2\"" "$FOUNDRY_HOME/projects.json"'
+fu projects --local > "$tmp/p1" 2>&1
+check "projects shows changes waiting" 'grep -q "^app2 .*changes waiting" "$tmp/p1"'
+fu remove "$tmp/app3" > /dev/null 2>&1
+check "remove takes it off the list" '! grep -q "/app3\"" "$FOUNDRY_HOME/projects.json"'
+
+port=$((20000 + RANDOM % 20000))
+"$fnd/bin/foundry" web --port "$port" > "$tmp/web.log" 2>&1 &
+web_pid=$!
+url="http://127.0.0.1:$port"
+for _ in $(seq 50); do curl -sf "$url/" > "$tmp/page" 2>/dev/null && break; sleep 0.2; done
+token="$(sed -n 's/^const TOKEN = "\(.*\)";$/\1/p' "$tmp/page")"
+code() { curl -s -o "$tmp/reply" -w '%{http_code}' "$@"; }
+post() { code -H "X-Foundry-Token: $token" -d "$2" "$url$1"; }
+field() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"][sys.argv[2]])' "$tmp/reply" "$1"; }
+# Resolved, as the list stores it (macOS temp folders are symlinked).
+real="$(cd "$app" && pwd -P)"
+check "page served with a token" '[ -n "$token" ]'
+check "api needs the token" '[ "$(code "$url/api/state?source=local")" = 403 ]'
+check "api refuses another host name" '[ "$(code -H "Host: evil.example:$port" -H "X-Foundry-Token: $token" "$url/api/state")" = 403 ]'
+check "state lists the project" '[ "$(code -H "X-Foundry-Token: $token" "$url/api/state?source=local")" = 200 ] && grep -q "\"app2\"" "$tmp/reply"'
+post /api/preview "{\"path\":\"$tmp/nowhere\",\"source\":\"local\"}" > /dev/null
+check "unlisted folder is refused" 'grep -q "on your list" "$tmp/reply"'
+post /api/preview "{\"path\":\"$real\",\"source\":\"local\"}" > /dev/null
+digest="$(field digest)"
+check "preview shows a diff" 'grep -q "+- more" "$tmp/reply"'
+post /api/apply "{\"path\":\"$real\",\"source\":\"local\",\"digest\":\"stale\"}" > /dev/null
+check "apply refuses what wasn't reviewed" 'grep -q "Review it again" "$tmp/reply" && ! grep -q -- "- more" "$app/factory/roles/reviewer-ux.md"'
+post /api/apply "{\"path\":\"$real\",\"source\":\"local\",\"digest\":\"$digest\"}" > /dev/null
+check "apply updates the project" 'grep -q -- "- more" "$app/factory/roles/reviewer-ux.md"'
+kill "$web_pid"; web_pid=""
 
 # --- answer key -----------------------------------------------------------
 cases="$repo/factory/answer-key/cases"

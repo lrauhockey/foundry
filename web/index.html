@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foundry</title>
+<style>
+  :root {
+    /* dev_god design system tokens */
+    --surface-base: #121212;
+    --surface-elevated-1: #1E1E1E;
+    --surface-elevated-2: #272727;
+    --surface-overlay: #323232;
+    --border-subtle: #2A2A2A;
+    --text-primary: rgba(255, 255, 255, 0.87);
+    --text-secondary: rgba(255, 255, 255, 0.60);
+    --text-muted: rgba(255, 255, 255, 0.38);
+    --color-success-base: #4ADE80;
+    --color-success-bg: rgba(74, 222, 128, 0.15);
+    --color-danger-base: #F87171;
+    --color-danger-bg: rgba(248, 113, 113, 0.15);
+    --color-warning-base: #FBBF24;
+    --color-warning-bg: rgba(251, 191, 36, 0.15);
+    --color-info-base: #60A5FA;
+    --color-info-bg: rgba(96, 165, 250, 0.15);
+    --font-sans: "Inter", Roboto, system-ui, sans-serif;
+    --mono: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-base); color: var(--text-primary);
+    font: 14px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 16px; }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  p { margin: 0; }
+  .card { background: var(--surface-elevated-1); border-radius: 4px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  .mono { font-family: var(--mono); font-size: 13px; }
+  .quiet { color: var(--text-secondary); }
+  button, select, input { font: inherit; border: 0; border-radius: 4px; padding: 6px 12px;
+    background: var(--surface-overlay); color: var(--text-primary); }
+  button { cursor: pointer; }
+  button.primary { background: var(--color-info-base); color: var(--surface-base); font-weight: 600; }
+  button:disabled { opacity: .4; cursor: default; }
+  input[type=text] { min-width: 320px; font-family: var(--mono); font-size: 13px; }
+  :focus-visible { outline: 2px solid var(--color-info-base); outline-offset: 1px; }
+  .scroll { overflow-x: auto; }
+  td .row { flex-wrap: nowrap; justify-content: flex-end; }
+  td button { white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--text-secondary); }
+  th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+  tbody tr:hover { background: var(--surface-elevated-2); }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .good { background: var(--color-success-bg); color: var(--color-success-base); }
+  .warn { background: var(--color-warning-bg); color: var(--color-warning-base); }
+  .bad  { background: var(--color-danger-bg); color: var(--color-danger-base); }
+  .info { background: var(--color-info-bg); color: var(--color-info-base); }
+  #message:empty { display: none; }
+  #message { padding: 10px 16px; border-radius: 4px; white-space: pre-wrap; }
+  pre { margin: 0; padding: 12px; background: var(--surface-base); border-radius: 4px; max-height: 480px;
+    overflow: auto; font-family: var(--mono); font-size: 12px; line-height: 1.5; }
+  pre .add { color: var(--color-success-base); }
+  pre .del { color: var(--color-danger-base); }
+  pre .at  { color: var(--color-info-base); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row">
+    <h1>Foundry</h1><span class="grow"></span>
+    <label class="quiet" for="source">Update from</label>
+    <select id="source">
+      <option value="github">GitHub main</option>
+      <option value="local">this folder</option>
+    </select>
+    <button id="check">Check for updates</button>
+  </div>
+  <div id="message" role="status"></div>
+
+  <section class="card">
+    <div class="row"><h2>This foundry</h2><span id="sync"></span><span class="grow"></span>
+      <button id="pull" disabled>Pull from GitHub</button></div>
+    <p class="mono quiet" id="foundry"></p>
+  </section>
+
+  <section class="card">
+    <div class="row"><h2>Projects</h2><span class="grow"></span>
+      <input id="path" type="text" placeholder="/path/to/project" aria-label="Project folder">
+      <button id="add">Add project</button></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Project</th><th>Factory</th><th>Status</th><th>Assess score</th><th>On trial</th><th></th></tr></thead>
+      <tbody id="projects"></tbody>
+    </table></div>
+  </section>
+
+  <section class="card" id="review" hidden>
+    <div class="row"><h2 id="reviewTitle"></h2><span class="grow"></span><button id="close">Close</button></div>
+    <p class="mono quiet" id="reviewVersions"></p>
+    <div id="reviewWarnings"></div>
+    <div class="scroll"><table><tbody id="changes"></tbody></table></div>
+    <pre id="diff"></pre>
+    <div class="row">
+      <label id="readLabel"><input type="checkbox" id="read"> I have read the changes: my agents will follow them</label>
+      <span class="grow"></span>
+      <button id="apply" class="primary" disabled>Apply update</button>
+    </div>
+  </section>
+</main>
+<script nonce="__NONCE__">
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+let review = null;   // the project being reviewed: {path, keep, take, digest}
+
+// Everything from a project is put on the page as text, never as HTML.
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined && text !== null) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+const cell = (...nodes) => { const td = el("td"); td.append(...nodes); return td; };
+function button(label, action, cls) {
+  const b = el("button", label, cls);
+  b.onclick = () => run(action, b);
+  return b;
+}
+function say(text, kind) { $("message").textContent = text || ""; $("message").className = kind || ""; }
+
+async function call(path, body) {
+  const response = await fetch(path, body === undefined
+    ? { headers: { "X-Foundry-Token": TOKEN } }
+    : { method: "POST", headers: { "X-Foundry-Token": TOKEN, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const result = await response.json();
+  if (!result.success) throw new Error(result.error);
+  return result.data;
+}
+
+async function run(action, control) {
+  if (control) control.disabled = true;
+  say("");
+  try { await action(); }
+  catch (error) { say(error.message === "Failed to fetch" ? "The server is not running. Start it with: bin/foundry web" : error.message, "bad"); }
+  finally { if (control) control.disabled = false; }
+}
+
+async function load(fetchFirst) {
+  const data = await call(`/api/state?source=${$("source").value}&fetch=${fetchFirst ? 1 : 0}`);
+  if (data.error) say(data.error, "bad");
+  showFoundry(data.foundry);
+  showProjects(data.projects);
+}
+
+function showFoundry(f) {
+  $("foundry").textContent = `${f.version} (${f.commit}) on ${f.branch || "no branch"}${f.dirty ? ", uncommitted changes" : ""}  ·  ${f.remote || "no origin"}`;
+  let text = "up to date with GitHub", cls = "good";
+  if (f.behind === null) { text = "can't compare with GitHub"; cls = "warn"; }
+  else if (f.behind) { text = `${f.behind} commits behind GitHub`; cls = "warn"; }
+  else if (f.ahead) { text = `${f.ahead} commits not pushed`; cls = "info"; }
+  $("sync").replaceChildren(el("span", text, "pill " + cls));
+  $("pull").disabled = !f.behind || f.dirty || f.branch !== "main";
+}
+
+const STATES = {
+  current:   p => ["Up to date", "good"],
+  behind:    p => [`${p.changes} changes waiting`, "warn"],
+  conflict:  p => [`${p.conflicts} ${p.conflicts === 1 ? "conflict" : "conflicts"}`, "bad"],
+  unadopted: p => ["Not adopted", "info"],
+  blocked:   p => ["Can't update", "warn"],
+  missing:   p => ["No factory", "bad"],
+  unknown:   p => ["Unknown", "warn"],
+};
+
+function showProjects(projects) {
+  const body = $("projects");
+  body.replaceChildren();
+  if (!projects.length) {
+    const td = cell(el("span", "No projects yet. Add a folder that has the factory installed.", "quiet"));
+    td.colSpan = 6;
+    const tr = el("tr"); tr.append(td); body.append(tr);
+    return;
+  }
+  for (const p of projects) {
+    const [label, cls] = STATES[p.state](p);
+    const status = cell(el("span", label, "pill " + cls));
+    if (p.detail && p.state !== "unadopted") status.append(el("div", p.detail, "quiet"));
+    if (p.uncommitted) status.append(el("div", `uncommitted factory files: ${p.uncommitted}`, "quiet"));
+    const actions = el("div", null, "row");
+    if (p.state === "unadopted") actions.append(button("Adopt", () => adopt(p), "primary"));
+    if (p.state === "behind" || p.state === "conflict") actions.append(button("Review update", () => open(p), "primary"));
+    actions.append(button("Remove", async () => { await call("/api/remove", { path: p.path }); closeReview(); await load(); }));
+    const tr = el("tr");
+    tr.append(
+      cell(el("div", p.name), el("div", p.path, "mono quiet")),
+      cell(el("span", p.version ? `${p.version} (${p.commit})` : "-", "mono")),
+      status,
+      cell(el("span", p.score === null ? "not assessed" : `${p.score} / 100`, "mono")),
+      cell(el("span", p.trial.join(", ") || "-", "mono")),
+      cell(actions));
+    body.append(tr);
+  }
+}
+
+async function adopt(p) {
+  const result = await call("/api/adopt", { path: p.path });
+  await load();
+  const local = result.local.length ? `\nYour own changes, which updates will keep:\n${result.local.join("\n")}` : "";
+  say(`Adopted ${p.name} (closest to ${result.version}, ${result.commit}). Commit factory/.foundry/ in it.${local}`, "info");
+}
+
+async function open(p) {
+  review = { path: p.path, name: p.name, keep: [], take: [] };
+  await refreshReview();
+  $("review").scrollIntoView();
+}
+
+function closeReview() { review = null; $("review").hidden = true; }
+
+async function refreshReview() {
+  const info = await call("/api/preview", { path: review.path, source: $("source").value, keep: review.keep, take: review.take });
+  review.digest = info.digest;
+  $("review").hidden = false;
+  $("reviewTitle").textContent = `Update ${review.name}`;
+  $("reviewVersions").textContent = `${info.version} (${info.commit}) → ${info.source} ${info.to_version} (${info.to_commit})`;
+
+  const warnings = $("reviewWarnings");
+  warnings.replaceChildren();
+  for (const name of info.trial) warnings.append(el("p", `${name} is still on trial; this update may affect its result.`, "quiet"));
+
+  const body = $("changes");
+  body.replaceChildren();
+  const row = (...cells) => { const tr = el("tr"); tr.append(...cells); body.append(tr); };
+  for (const conflict of info.conflicts) {
+    const choose = el("div", null, "row");
+    choose.append(button("Keep mine", async () => { review.keep.push(conflict.file); await refreshReview(); }),
+                  button("Take the kit's", async () => { review.take.push(conflict.file); await refreshReview(); }));
+    row(cell(el("span", "conflict", "pill bad")), cell(el("div", conflict.file, "mono"), el("div", conflict.why, "quiet")), cell(choose));
+  }
+  for (const change of info.changes) {
+    row(cell(el("span", change.kind, "pill " + (change.kind === "delete" ? "bad" : "info"))),
+        cell(el("span", change.file, "mono")),
+        cell(change.sensitive ? el("span", "changes gates or tools", "pill warn") : el("span", "")));
+  }
+  for (const note of info.notes) { const td = cell(el("span", note, "mono quiet")); td.colSpan = 3; row(td); }
+
+  const diff = $("diff");
+  diff.replaceChildren();
+  for (const line of info.diff.split("\n")) {
+    const cls = /^(\+\+\+|---)/.test(line) ? "at" : line[0] === "+" ? "add" : line[0] === "-" ? "del" : line[0] === "@" ? "at" : "";
+    diff.append(el("span", line + "\n", cls));
+  }
+  $("read").checked = false;
+  $("apply").disabled = true;
+  $("read").disabled = info.conflicts.length > 0;
+}
+
+$("read").onchange = () => { $("apply").disabled = !$("read").checked; };
+$("apply").onclick = () => run(async () => {
+  $("apply").disabled = true;
+  const { path, name, keep, take, digest } = review;
+  const result = await call("/api/apply", { path, keep, take, digest, source: $("source").value });
+  closeReview();
+  await load();
+  say(`Updated ${name}: ${result.changed} files. In that project, review with git diff, then:\ngit add factory .claude .agents && git commit -m "factory: update from foundry"\nStart a new agent session so new agents load.`, "good");
+});
+$("close").onclick = closeReview;
+$("check").onclick = () => run(async () => { closeReview(); await load(true); }, $("check"));
+$("source").onchange = () => run(async () => { closeReview(); await load(); });
+$("pull").onclick = () => run(async () => {
+  await call("/api/pull", {});
+  closeReview();
+  await load();
+  say("Pulled from GitHub. If bin/foundry or web/ changed, restart this server.", "good");
+});
+$("add").onclick = () => run(async () => {
+  await call("/api/add", { path: $("path").value });
+  $("path").value = "";
+  await load();
+}, $("add"));
+$("path").onkeydown = e => { if (e.key === "Enter") $("add").click(); };
+
+run(() => load(true));
+</script>
+</body>
+</html>

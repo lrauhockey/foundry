@@ -85,17 +85,43 @@ and edit the file afterwards.
 | `is newer … than origin/main` | The project was updated from a newer foundry: `git pull`, or push the foundry changes it came from |
 | `can't fetch from origin` | Go online, or use `--local` |
 
-## Check all your projects at once
+## Your project list
 
-There is no project list yet, so name them yourself:
+`install.sh` and `adopt` put a project on your list. For one a teammate set up,
+add it yourself. The list is per machine, in `~/.foundry/projects.json`, and is
+never committed.
 
 ```bash
-for p in ~/code/app-one ~/code/app-two; do
-  bin/foundry check "$p"
-done
+bin/foundry add    /path/to/project   # put it on the list
+bin/foundry remove /path/to/project   # take it off; the project is untouched
+bin/foundry projects                  # version, pending changes and assess score
 ```
 
-Update them one at a time, so you read each plan.
+## The web interface
+
+```bash
+bin/foundry web                 # then open http://127.0.0.1:5190
+```
+
+`--port` picks another port. Stop it with ctrl-c.
+
+| On the page | Does |
+| --- | --- |
+| **Update from** | GitHub main, or the files in this foundry folder |
+| **Check for updates** | Fetches from GitHub and compares every project |
+| **Pull from GitHub** | Updates the foundry folder itself. Only on `main` with nothing uncommitted; restart the server if the command or page changed |
+| **Add project** / **Remove** | Edits your list |
+| **Adopt** | For a project with a factory and no `factory/.foundry/` |
+| **Review update** | Shows every file, the full diff, and **Keep mine** / **Take the kit's** for conflicts |
+| **Apply update** | Enabled once you tick that you've read the changes |
+
+The page changes a project's factory files and nothing else: commit them in the
+project yourself. It does not install the factory (use `install.sh`), commit, or
+push.
+
+It can rewrite the instructions your agents follow, so it listens only on this
+machine, refuses other host names, and needs the token in the page it served.
+Don't put it behind a proxy or a shared server: it has no sign-in.
 
 ## Working as a team
 
@@ -133,8 +159,6 @@ push, and update the other projects with the steps above.
 
 ## Not built yet
 
-- A list of your projects with their versions and pending updates.
-- Sending cleaned feedback from a project, and merging duplicate feedback from
-  several projects.
-- A dashboard across projects. Each project's `factory/dashboard.html` shows
-  only that project.
+- Sending cleaned feedback from a project to the foundry.
+- Merging duplicate feedback from several projects, and promoting it.
+- A shared view across teammates' machines: each person's list is their own.
