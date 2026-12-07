@@ -129,6 +129,15 @@ To do this in a browser, for all your projects, run `bin/foundry web` and open
 several projects, teams and troubleshooting, see
 [docs/MULTIPLE-PROJECTS.md](docs/MULTIPLE-PROJECTS.md).
 
+The page's **Chat** tab answers questions about your projects' changes and
+improvements. It needs a Claude API key and the SDK, once:
+
+```bash
+cp .env.example .env      # then put your key after CLAUDE_API_KEY=
+python3 -m venv venv && venv/bin/pip install -r web/requirements.txt
+bin/foundry web           # uses venv/ when it exists
+```
+
 Run these from this repo. `check` fetches the GitHub master (`origin/main`) and
 says what would change:
 
@@ -265,4 +274,11 @@ kit/
   .agents/   skills/{factory,assess}/SKILL.md
 ```
 
-Run `tests/test-scripts.sh` after changing the scripts.
+Run `tests/test-scripts.sh` after changing the scripts, and the browser tests
+after changing `web/` or `bin/foundry`:
+
+```bash
+python3 -m venv venv && source venv/bin/activate    # once
+pip install -r tests/requirements.txt && playwright install chromium
+python3 tests/test_web.py
+```

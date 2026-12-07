@@ -1,0 +1,3 @@
+# Only the Chat tab needs these; the rest of Foundry is standard library.
+anthropic==2.17.0
+python-dotenv==1.2.4

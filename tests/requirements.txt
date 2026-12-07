@@ -1,0 +1,2 @@
+-r ../web/requirements.txt
+playwright==1.58.0

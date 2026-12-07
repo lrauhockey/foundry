@@ -65,6 +65,19 @@
   pre .del { color: var(--color-danger-base); }
   pre .at  { color: var(--color-info-base); }
   [hidden] { display: none !important; }
+  [role=tablist] { display: flex; gap: 4px; border-bottom: 1px solid var(--border-subtle); }
+  [role=tab] { background: none; color: var(--text-secondary); border-radius: 4px 4px 0 0; }
+  [role=tab][aria-selected=true] { background: var(--surface-elevated-1); color: var(--text-primary); font-weight: 600; }
+  [role=tabpanel] { display: flex; flex-direction: column; gap: 16px; }
+  #log { display: flex; flex-direction: column; gap: 12px; max-height: 60vh; overflow-y: auto; }
+  #log:empty { display: none; }
+  .turn { padding: 10px 12px; border-radius: 4px; background: var(--surface-elevated-2); overflow-wrap: anywhere; }
+  .turn.you { background: var(--color-info-bg); align-self: flex-end; max-width: 80%; white-space: pre-wrap; }
+  .answer { white-space: pre-wrap; }
+  .turn .mono { font-size: 12px; }
+  .problem { color: var(--color-danger-base); }
+  textarea { font: inherit; border: 0; border-radius: 4px; padding: 8px 12px; resize: vertical;
+    background: var(--surface-overlay); color: var(--text-primary); }
 </style>
 </head>
 <body>
@@ -79,7 +92,12 @@
     <button id="check">Check for updates</button>
   </div>
   <div id="message" role="status"></div>
+  <div role="tablist">
+    <button role="tab" id="tabProjects" aria-controls="panelProjects" aria-selected="true">Projects</button>
+    <button role="tab" id="tabChat" aria-controls="panelChat" aria-selected="false">Chat</button>
+  </div>
 
+  <div role="tabpanel" id="panelProjects" aria-labelledby="tabProjects">
   <section class="card">
     <div class="row"><h2>This foundry</h2><span id="sync"></span><span class="grow"></span>
       <button id="pull" disabled>Pull from GitHub</button></div>
@@ -108,6 +126,20 @@
       <button id="apply" class="primary" disabled>Apply update</button>
     </div>
   </section>
+  </div>
+
+  <div role="tabpanel" id="panelChat" aria-labelledby="tabChat" hidden>
+  <section class="card">
+    <div class="row"><h2>Ask about your factories</h2><span class="grow"></span><button id="clear">Clear</button></div>
+    <p class="quiet">Reads changes and improvements in your listed projects; it can't alter them.
+      Your questions and the files it reads are sent to the Claude API.</p>
+    <div id="log" aria-live="polite"></div>
+    <textarea id="question" rows="3" aria-label="Your question"
+      placeholder="What has the factory improved lately, and did it help?"></textarea>
+    <div class="row"><span class="quiet">Enter sends, Shift+Enter adds a line. The model is chosen for each question.</span>
+      <span class="grow"></span><button id="ask" class="primary">Ask</button></div>
+  </section>
+  </div>
 </main>
 <script nonce="__NONCE__">
 const TOKEN = "__TOKEN__";
@@ -284,6 +316,84 @@ $("add").onclick = () => run(async () => {
   await load();
 }, $("add"));
 $("path").onkeydown = e => { if (e.key === "Enter") $("add").click(); };
+
+// --- tabs and chat ---------------------------------------------------------
+
+function showTab(name) {
+  for (const tab of ["Projects", "Chat"]) {
+    $("tab" + tab).setAttribute("aria-selected", String(tab === name));
+    $("panel" + tab).hidden = tab !== name;
+  }
+  if (name === "Chat") $("question").focus();
+}
+$("tabProjects").onclick = () => showTab("Projects");
+$("tabChat").onclick = () => showTab("Chat");
+
+let turns = [];        // answered questions: {role, content}
+let asking = null;     // lets Clear stop an answer in progress
+
+// The newest turns that fit; the server refuses a longer conversation.
+function recent(history) {
+  let kept = history.slice(-21), size = () => kept.reduce((n, m) => n + m.content.length, 0);
+  while (kept.length > 1 && size() > 80000) kept = kept.slice(2);
+  return kept;
+}
+
+async function ask() {
+  const question = $("question").value.trim();
+  if (!question || asking) return;
+  asking = new AbortController();
+  $("ask").disabled = true;
+  $("question").value = "";
+
+  const log = $("log"), reply = el("div", null, "turn");
+  const model = el("div", "choosing a model…", "mono quiet"), looked = el("div", null, "mono quiet");
+  const text = el("div", null, "answer"), foot = el("div", null, "mono quiet");
+  reply.append(model, looked, text, foot);
+  log.append(el("div", question, "turn you"), reply);
+  log.scrollTop = log.scrollHeight;
+
+  let answered = false;
+  const take = event => {
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    if (event.type === "route") model.textContent = `${event.model}  ·  ${event.tier} question`;
+    if (event.type === "tool") looked.append(el("div", "read: " + event.text));
+    if (event.type === "text") text.textContent += event.text;
+    if (event.type === "error") text.append(el("div", event.text, "problem"));
+    if (event.type === "done") { answered = true; foot.textContent = `${event.input_tokens} tokens in, ${event.output_tokens} out`; }
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  };
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST", signal: asking.signal,
+      headers: { "X-Foundry-Token": TOKEN, "Content-Type": "application/json" },
+      body: JSON.stringify({ source: $("source").value, history: recent([...turns, { role: "user", content: question }]) }),
+    });
+    if (!response.ok) throw new Error((await response.json()).error);
+    const reader = response.body.getReader(), decoder = new TextDecoder();
+    let waiting = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = (waiting + decoder.decode(value, { stream: true })).split("\n");
+      waiting = lines.pop();
+      for (const line of lines) take(JSON.parse(line));
+    }
+  } catch (error) {
+    if (error.name !== "AbortError")
+      take({ type: "error", text: error.message === "Failed to fetch" ? "The server is not running." : error.message });
+  }
+  // A failed question stays on screen but isn't sent again.
+  if (answered && text.textContent) turns.push({ role: "user", content: question }, { role: "assistant", content: text.textContent });
+  else if (!answered) $("question").value = $("question").value || question;
+  asking = null;
+  $("ask").disabled = false;
+}
+
+$("ask").onclick = ask;
+$("question").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); } };
+$("clear").onclick = () => { if (asking) asking.abort(); turns = []; $("log").replaceChildren(); $("question").value = ""; };
 
 run(() => load(true));
 </script>

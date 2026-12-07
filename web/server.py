@@ -6,12 +6,15 @@ API calls only with the token written into the page it served.
 """
 import json
 import secrets
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 PAGE = Path(__file__).with_name("index.html")
+sys.path.insert(0, str(PAGE.parent))
+import chat  # noqa: E402
 
 
 def serve(foundry, port):
@@ -106,6 +109,26 @@ def serve(foundry, port):
                 return self.reply(500, error=f"{type(why).__name__}: {why}")
             self.reply(200, data)
 
+        def chat(self, body):
+            """One JSON event per line, as they happen. No lock held: answers take a while."""
+            if not secrets.compare_digest(self.headers.get("X-Foundry-Token", ""), token):
+                return self.reply(403, error="reload the page")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()  # no length: the body ends when the connection closes
+            events = chat.answer(foundry, busy, body)
+            try:
+                for event in events:
+                    self.wfile.write(json.dumps(event).encode() + b"\n")
+                    self.wfile.flush()
+            except OSError:
+                pass  # the page was closed: stop asking the model
+            except Exception as why:
+                self.wfile.write(json.dumps({"type": "error", "text": f"{type(why).__name__}: {why}"}).encode() + b"\n")
+            finally:
+                events.close()
+
         def do_GET(self):
             if self.headers.get("Host") not in hosts:
                 return self.reply(403, error="wrong host")
@@ -125,14 +148,16 @@ def serve(foundry, port):
         def do_POST(self):
             if self.headers.get("Host") not in hosts:
                 return self.reply(403, error="wrong host")
-            work = posts.get(self.path)
+            work = self.chat if self.path == "/api/chat" else posts.get(self.path)
             if not work:
                 return self.reply(404, error="not found")
             try:
                 length = int(self.headers.get("Content-Length", 0))
-                body = json.loads(self.rfile.read(min(length, 100_000)) or b"{}")
+                body = json.loads(self.rfile.read(min(length, 500_000)) or b"{}")
             except ValueError:
                 return self.reply(400, error="bad request")
+            if self.path == "/api/chat":
+                return work(body)
             self.api(work, body)
 
     try:

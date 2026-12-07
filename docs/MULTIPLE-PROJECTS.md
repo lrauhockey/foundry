@@ -26,7 +26,8 @@ cd foundry
 ```
 
 Use a full clone, not a shallow one: `adopt` reads the history. You need git and
-Python 3. Run every command below from this folder.
+Python 3 (the Chat tab needs more: see below). Run every command below from this
+folder.
 
 ## Add a project
 
@@ -122,6 +123,31 @@ push.
 It can rewrite the instructions your agents follow, so it listens only on this
 machine, refuses other host names, and needs the token in the page it served.
 Don't put it behind a proxy or a shared server: it has no sign-in.
+
+### The Chat tab
+
+Ask about changes and improvements in your own words: "what is waiting to be
+approved?", "did rule 004 help?", "what should we fix next?". Setup is in the
+[README](../README.md#update-an-installed-repo): a key in `.env` and the SDK in
+`venv/`.
+
+A small model rates each question, then one of three answers it:
+
+| Question | Model |
+| --- | --- |
+| One fact or a short list | Claude Haiku 5.5 |
+| Explaining a change or one project | Claude Sonnet 5.5 |
+| Comparing, finding causes, advising | Claude Opus 5.5 |
+
+- **It only reads.** It sees `factory/`, `.claude/`, `.agents/` and `AGENTS.md`
+  of listed projects, the foundry's `kit/` and `docs/`, and pending updates. It
+  never reads `.env` files or your application code, and can't change anything.
+- **It leaves your machine.** Your questions and whatever it reads are sent to
+  the Claude API. Remove a project from the list to keep it out.
+- **It costs money**, billed to your key. A lookup is a fraction of a cent; a
+  question that reads many files with Opus can be tens of cents. Each call's
+  model, tokens and time are logged in `~/.foundry/chat-usage.jsonl`.
+- The conversation is kept only in the open page: reloading clears it.
 
 ## Accepting an update
 

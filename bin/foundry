@@ -483,6 +483,11 @@ def pull_foundry():
 
 
 def web(port):
+    # The chat tab needs the Claude SDK, which lives in this folder's venv if you made one.
+    venv = HOME / "venv"
+    python = venv / "bin" / "python"
+    if python.is_file() and Path(sys.prefix).resolve() != venv.resolve():
+        os.execv(python, [str(python), str(HOME / "bin" / "foundry"), "web", "--port", str(port)])
     spec = importlib.util.spec_from_file_location("foundry_web", HOME / "web" / "server.py")
     server = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(server)
