@@ -571,6 +571,74 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="spacer"></div>
 <aside>The same slash commands work in Claude Code and Antigravity. Nothing is ever pushed: merges and learning commits stay on your local main. The dashboard shows the job board plus improvements, answer-key cases and run metrics.</aside>
 </section>
+<section id="web-run">
+<div class="head">
+<p class="eyebrow">Web interface · get it running</p>
+<h2>One page for all your projects</h2>
+</div>
+<div class="spacer"></div>
+<div class="steps">
+<div class="step rise" style="--i:0"><p class="n">1</p><p class="t">From the foundry folder, add your key</p><p class="codebox">cp .env.example .env &nbsp;# CLAUDE_API_KEY=…</p></div>
+<div class="step rise" style="--i:1"><p class="n">2</p><p class="t">Install the chat’s SDK, once</p><p class="codebox">python3 -m venv venv<br>venv/bin/pip install -r web/requirements.txt</p></div>
+<div class="step rise" style="--i:2"><p class="n">3</p><p class="t">Start the page</p><p class="codebox">bin/foundry web</p></div>
+<div class="step rise" style="--i:3"><p class="n">4</p><p class="t">Open it, then add your projects</p><p class="codebox">http://127.0.0.1:5190</p></div>
+</div>
+<div class="strip rise" style="--i:4"><p>Steps 1 and 2 are only for the Chat tab. The Projects tab needs just git and Python 3. The .env file is never committed.</p></div>
+<div class="spacer"></div>
+<aside>Projects installed or adopted with the foundry commands are already on the list; type the folder of any other and choose Add project. Restart the server after pulling changes to the command or the page, then reload.</aside>
+</section>
+<section id="web-projects" class="alt">
+<div class="head">
+<p class="eyebrow">Web interface · Projects tab</p>
+<h2>Check, read, then apply an update</h2>
+</div>
+<div class="spacer"></div>
+<div class="cards cols-4">
+<div class="card rise" style="--i:0"><p class="num">1</p><h3>Check</h3><p class="small">Check for updates compares every project with GitHub. Each shows up to date, changes waiting or conflicts.</p></div>
+<div class="card rise" style="--i:1"><p class="num">2</p><h3>Review</h3><p class="small">See each file and the diff. Read those marked “changes gates or tools” with care.</p></div>
+<div class="card rise" style="--i:2"><p class="num">3</p><h3>Apply</h3><p class="small">For a conflict, choose Keep mine or Take the kit’s for the whole file. Tick that you have read the changes, then Apply update.</p></div>
+<div class="card rise" style="--i:3"><p class="num">4</p><h3>Commit</h3><p class="small">In the project, run git diff and commit factory/, .claude/ and .agents/. Start a new agent session.</p></div>
+</div>
+<div class="strip rise" style="--i:4"><p>An update changes what your agents are told to do. The page never commits or pushes, and never touches your application code.</p></div>
+<div class="spacer"></div>
+<aside>The same page shows each project’s assess score and any rule still on trial. Updating during a trial is allowed, but then you cannot tell whether the result came from the rule or the update.</aside>
+</section>
+<section id="web-chat">
+<div class="head">
+<p class="eyebrow">Web interface · Chat tab</p>
+<h2>Ask what the factory changed, and whether it helped</h2>
+</div>
+<div class="spacer"></div>
+<table class="grid">
+<tr class="top"><th style="width:56%">Ask something like</th><th style="width:20%">Kind</th><th style="width:24%">Model chosen</th></tr>
+<tr><td>What is waiting to be approved?</td><td>One fact or list</td><td>Claude Haiku 5.5</td></tr>
+<tr><td>Explain rule 004. Did it help?</td><td>Explaining</td><td>Claude Sonnet 5.5</td></tr>
+<tr><td>Which improvement should I approve first, and why?</td><td>Comparing, advising</td><td>Claude Opus 5.5</td></tr>
+</table>
+<div class="cards cols-3">
+<div class="card rise" style="--i:0"><h3>Use it to decide</h3><p class="small">It shows what it read. Check that, then act yourself: it cannot change anything.</p></div>
+<div class="card rise" style="--i:1"><h3>What it sends</h3><p class="small">Your questions and the factory files it reads go to the Claude API. Not .env files or application code.</p></div>
+<div class="card rise" style="--i:2"><h3>What it costs</h3><p class="small">A lookup is a fraction of a cent. A deep question can cost close to a dollar.</p></div>
+</div>
+<div class="spacer"></div>
+<aside>A small model rates each question and picks which model answers. Follow-up questions work. Clear starts again. The conversation lives only in the open page, so reloading clears it.</aside>
+</section>
+<section id="web-phone" class="alt">
+<div class="head">
+<p class="eyebrow">Web interface · away from your desk</p>
+<h2>Use it from your phone with Tailscale</h2>
+</div>
+<div class="spacer"></div>
+<div class="steps">
+<div class="step rise" style="--i:0"><p class="n">1</p><p class="t">Name the address and your sign-in in .env</p><p class="codebox">FOUNDRY_WEB_HOST=my-mac.my-tailnet.ts.net:8444<br>FOUNDRY_WEB_USER=me@example.com</p></div>
+<div class="step rise" style="--i:1"><p class="n">2</p><p class="t">Keep the page running</p><p class="codebox">mkdir -p ~/.foundry<br>nohup bin/foundry web &gt; ~/.foundry/web.log 2&gt;&amp;1 &amp;</p></div>
+<div class="step rise" style="--i:2"><p class="n">3</p><p class="t">Serve it to your tailnet, once</p><p class="codebox">tailscale serve --bg --https=8444 http://127.0.0.1:5190</p></div>
+</div>
+<div class="strip rise" style="--i:3"><p>Only your sign-in gets in. Never use tailscale funnel, which would put the page on the public internet.</p></div>
+<p class="small muted">Full setup and troubleshooting: docs/WEB-UI.md</p>
+<div class="spacer"></div>
+<aside>You need Tailscale on both devices and HTTPS certificates turned on for the tailnet. Start the page again after a reboot. You can lock the phone while a long answer is being worked out; the page collects it when you return.</aside>
+</section>
 <section id="share">
 <div class="head">
 <p class="eyebrow">Next</p>
