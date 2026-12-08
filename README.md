@@ -122,21 +122,33 @@ Then, in that repo:
 3. Optional: install `agent-browser` for the browser checks in Claude Code.
    Without a browser, the roles say so and judge from the code.
 
-## Update an installed repo
+## The web interface
 
-To do this in a browser, for all your projects, run `bin/foundry web` and open
-`http://127.0.0.1:5190`. For what accepting an update means, how to undo one,
-several projects, teams and troubleshooting, see
-[docs/MULTIPLE-PROJECTS.md](docs/MULTIPLE-PROJECTS.md).
+```bash
+bin/foundry web                 # then open http://127.0.0.1:5190
+```
 
-The page's **Chat** tab answers questions about your projects' changes and
-improvements. It needs a Claude API key and the SDK, once:
+| Tab | Does |
+| --- | --- |
+| **Projects** | Every project on your list: factory version, assess score, rules on trial and waiting updates. Review a diff, settle conflicts and apply it |
+| **Chat** | Answers questions about your projects' changes and improvements, picking a Claude model to suit each one. It only reads |
+
+It runs on your machine, and on your phone through Tailscale. The Chat tab needs
+a Claude API key and the SDK, once:
 
 ```bash
 cp .env.example .env      # then put your key after CLAUDE_API_KEY=
 python3 -m venv venv && venv/bin/pip install -r web/requirements.txt
-bin/foundry web           # uses venv/ when it exists
 ```
+
+What the chat sends to the API and what it costs, phone setup and
+troubleshooting are in [docs/WEB-UI.md](docs/WEB-UI.md).
+
+## Update an installed repo
+
+Use the [web interface](#the-web-interface) or the commands below. For what
+accepting an update means, how to undo one, several projects and teams, see
+[docs/MULTIPLE-PROJECTS.md](docs/MULTIPLE-PROJECTS.md).
 
 Run these from this repo. `check` fetches the GitHub master (`origin/main`) and
 says what would change:
@@ -264,7 +276,7 @@ why, in `docs/IMPROVEMENTS.md`.
 
 ```
 install.sh, sync-back.sh, bin/foundry, web/, VERSION, repo-state.txt, tests/test-scripts.sh
-docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md
+docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md, docs/WEB-UI.md
 kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl

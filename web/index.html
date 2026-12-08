@@ -78,6 +78,19 @@
   .problem { color: var(--color-danger-base); }
   textarea { font: inherit; border: 0; border-radius: 4px; padding: 8px 12px; resize: vertical;
     background: var(--surface-overlay); color: var(--text-primary); }
+  /* On a phone each project is a block, so its status and buttons stay on screen. */
+  @media (max-width: 640px) {
+    main { padding: 16px 12px 48px; }
+    input[type=text] { min-width: 0; width: 100%; }
+    #panelProjects thead { display: none; }
+    #projects tr, #projects td { display: block; }
+    #projects tr { padding: 8px 0; border-bottom: 1px solid var(--border-subtle); }
+    #projects td { border: 0; padding: 4px 0; }
+    #projects td:nth-child(2)::before { content: "Factory  "; color: var(--text-secondary); }
+    #projects td:nth-child(4)::before { content: "Assess score  "; color: var(--text-secondary); }
+    #projects td:nth-child(5)::before { content: "On trial  "; color: var(--text-secondary); }
+    #projects td .row { justify-content: flex-start; }
+  }
 </style>
 </head>
 <body>
@@ -161,10 +174,10 @@ function button(label, action, cls) {
 }
 function say(text, kind) { $("message").textContent = text || ""; $("message").className = kind || ""; }
 
-async function call(path, body) {
+async function call(path, body, signal) {
   const response = await fetch(path, body === undefined
     ? { headers: { "X-Foundry-Token": TOKEN } }
-    : { method: "POST", headers: { "X-Foundry-Token": TOKEN, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    : { method: "POST", signal, headers: { "X-Foundry-Token": TOKEN, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const result = await response.json();
   if (!result.success) throw new Error(result.error);
   return result.data;
@@ -330,7 +343,7 @@ $("tabProjects").onclick = () => showTab("Projects");
 $("tabChat").onclick = () => showTab("Chat");
 
 let turns = [];        // answered questions: {role, content}
-let asking = null;     // lets Clear stop an answer in progress
+let asking = null;     // the answer in progress: {id, stopped}
 
 // The newest turns that fit; the server refuses a longer conversation.
 function recent(history) {
@@ -342,7 +355,7 @@ function recent(history) {
 async function ask() {
   const question = $("question").value.trim();
   if (!question || asking) return;
-  asking = new AbortController();
+  const job = asking = { id: null, stopped: false };
   $("ask").disabled = true;
   $("question").value = "";
 
@@ -365,25 +378,13 @@ async function ask() {
   };
 
   try {
-    const response = await fetch("/api/chat", {
-      method: "POST", signal: asking.signal,
-      headers: { "X-Foundry-Token": TOKEN, "Content-Type": "application/json" },
-      body: JSON.stringify({ source: $("source").value, history: recent([...turns, { role: "user", content: question }]) }),
-    });
-    if (!response.ok) throw new Error((await response.json()).error);
-    const reader = response.body.getReader(), decoder = new TextDecoder();
-    let waiting = "";
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const lines = (waiting + decoder.decode(value, { stream: true })).split("\n");
-      waiting = lines.pop();
-      for (const line of lines) take(JSON.parse(line));
-    }
+    job.id = (await call("/api/chat", { source: $("source").value, history: recent([...turns, { role: "user", content: question }]) })).id;
+    await collect(job, take, status => { if (!answered) foot.textContent = status; });
   } catch (error) {
-    if (error.name !== "AbortError")
-      take({ type: "error", text: error.message === "Failed to fetch" ? "The server is not running." : error.message });
+    take({ type: "error", text: lost(error) ? "Can't reach the server." : error.message });
   }
+  if (job.stopped) return;   // Clear has already reset the page
+  if (!answered) foot.textContent = "";
   // A failed question stays on screen but isn't sent again.
   if (answered && text.textContent) turns.push({ role: "user", content: question }, { role: "assistant", content: text.textContent });
   else if (!answered) $("question").value = $("question").value || question;
@@ -391,9 +392,43 @@ async function ask() {
   $("ask").disabled = false;
 }
 
+// A dropped connection, as each browser words it, or a proxy with nothing behind it.
+const lost = error => ["TypeError", "TimeoutError", "AbortError", "SyntaxError"].includes(error.name);
+
+// Fetch the answer a piece at a time until it's complete, riding out drops.
+async function collect(job, take, status) {
+  let from = 0, failingSince = null;
+  while (!job.stopped) {
+    try {
+      const reply = await call("/api/chat/events", { id: job.id, from }, AbortSignal.timeout(10000));
+      if (job.stopped) return;
+      failingSince = null;
+      from += reply.events.length;
+      status("working…");
+      reply.events.forEach(take);
+      if (reply.done) return;
+    } catch (error) {
+      failingSince ??= Date.now();
+      if (!lost(error) || Date.now() - failingSince > 300000) throw error;
+      status("connection lost, reconnecting…");
+    }
+    await new Promise(next => setTimeout(next, 700));
+  }
+}
+
 $("ask").onclick = ask;
 $("question").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); } };
-$("clear").onclick = () => { if (asking) asking.abort(); turns = []; $("log").replaceChildren(); $("question").value = ""; };
+$("clear").onclick = () => {
+  if (asking) {
+    asking.stopped = true;
+    if (asking.id) call("/api/chat/stop", { id: asking.id }).catch(() => {});
+    asking = null;
+    $("ask").disabled = false;
+  }
+  turns = [];
+  $("log").replaceChildren();
+  $("question").value = "";
+};
 
 run(() => load(true));
 </script>

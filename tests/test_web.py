@@ -15,7 +15,10 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -71,6 +74,7 @@ class FakeClaude(BaseHTTPRequestHandler):
             arguments = {"project": "my-app", "path": ROLE, "offset": 0}
             delta, stop = {"type": "input_json_delta", "partial_json": json.dumps(arguments)}, "tool_use"
         else:
+            time.sleep(self.server.thinking)  # a model that is slow to start talking
             block = {"type": "text", "text": ""}
             delta, stop = {"type": "text_delta", "text": "One rule is <b>waiting</b>."}, "end_turn"
         events = [
@@ -111,6 +115,7 @@ class WebTest(unittest.TestCase):
         self.tmp = Path(tmp.name).resolve()
         self.claude = ThreadingHTTPServer(("127.0.0.1", 0), FakeClaude)
         self.claude.seen = []
+        self.claude.thinking = 0
         threading.Thread(target=self.claude.serve_forever, daemon=True).start()
         self.addCleanup(self.claude.server_close)
         self.addCleanup(self.claude.shutdown)
@@ -118,6 +123,7 @@ class WebTest(unittest.TestCase):
         env = {**os.environ, "FOUNDRY_HOME": str(self.tmp / "home"), "CLAUDE_API_KEY": self.key,
                "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{self.claude.server_port}"}
         env.pop("ANTHROPIC_AUTH_TOKEN", None)
+        env.update(FOUNDRY_WEB_HOST="mac.example.ts.net:8444", FOUNDRY_WEB_USER="me@example.com")
 
         # "GitHub", and your clone of it.
         self.github = self.tmp / "github"
@@ -283,6 +289,37 @@ class WebTest(unittest.TestCase):
         expect(self.page.locator("#pull")).to_be_disabled()
         self.assertIn("- the kit's rule", (self.foundry / "kit" / ROLE).read_text())
 
+    def test_on_a_phone_everything_stays_on_screen(self):
+        self.make_conflict()
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.open_page()
+        self.add_project()
+        for name in ("Review update", "Remove"):
+            box = self.row().get_by_role("button", name=name).bounding_box()
+            self.assertLessEqual(box["x"] + box["width"], 390, name)
+        self.shot("phone")
+
+    # --- reaching it ---------------------------------------------------------
+
+    def status(self, **headers):
+        request = urllib.request.Request(self.url, headers={k.replace("_", "-"): v for k, v in headers.items()})
+        try:
+            with urllib.request.urlopen(request) as reply:
+                return reply.status
+        except urllib.error.HTTPError as refused:
+            return refused.code
+
+    def test_over_tailscale_only_the_named_sign_in(self):
+        me = {"Host": "mac.example.ts.net:8444", "X_Forwarded_For": "100.1.1.1",
+              "Tailscale_User_Login": "me@example.com"}
+        self.assertEqual(self.status(), 200)
+        self.assertEqual(self.status(**me), 200)
+        self.assertEqual(self.status(**{**me, "Tailscale_User_Login": "someone@example.com"}), 403)
+        self.assertEqual(self.status(Host=me["Host"], X_Forwarded_For="100.1.1.1"), 403)
+        # Claiming to be local through the proxy doesn't skip the sign-in.
+        self.assertEqual(self.status(Host=self.url[7:], X_Forwarded_For="100.1.1.1"), 403)
+        self.assertEqual(self.status(Host="evil.example.com"), 403)
+
     # --- chat ----------------------------------------------------------------
 
     def ask(self, question):
@@ -313,6 +350,25 @@ class WebTest(unittest.TestCase):
         self.assertEqual([m["role"] for m in self.claude.seen[4]["messages"]], ["user", "assistant", "user"])
         self.page.click("#clear")
         expect(log).to_be_empty()
+
+    def test_an_answer_survives_a_dropped_connection(self):
+        self.claude.thinking = 3
+        self.open_page()
+        self.add_project()
+        self.page.get_by_role("tab", name="Chat").click()
+        self.page.fill("#question", "What is waiting?")
+        self.page.press("#question", "Enter")
+        log = self.page.locator("#log")
+        expect(log).to_contain_text("read: read_file")
+        self.page.context.set_offline(True)  # the phone loses signal
+        expect(log).to_contain_text("reconnecting")
+        self.page.wait_for_timeout(4000)  # the answer is finished meanwhile
+        self.page.context.set_offline(False)
+        expect(log).to_contain_text("One rule is <b>waiting</b>.")
+        expect(log).to_contain_text("tokens in")
+        expect(log).not_to_contain_text("reconnecting")
+        # The browser itself reports the requests that failed while offline.
+        self.problems[:] = [p for p in self.problems if "ERR_INTERNET_DISCONNECTED" not in p]
 
 
 class ChatWithoutKeyTest(WebTest):

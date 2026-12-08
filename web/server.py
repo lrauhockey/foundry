@@ -2,12 +2,14 @@
 
 This page can rewrite the instructions your agents run, so it listens on this
 machine only, answers only to its own host name (no DNS rebinding), and takes
-API calls only with the token written into the page it served.
+API calls only with the token written into the page it served. Through
+`tailscale serve` it answers only the one sign-in named in .env.
 """
 import json
 import secrets
 import sys
 import threading
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -15,12 +17,65 @@ from urllib.parse import parse_qs, urlparse
 PAGE = Path(__file__).with_name("index.html")
 sys.path.insert(0, str(PAGE.parent))
 import chat  # noqa: E402
+import config  # noqa: E402
 
 
 def serve(foundry, port):
     token = secrets.token_urlsafe(24)
     busy = threading.Lock()  # one git operation at a time
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    remote = config.tailnet()
+
+    def allowed(headers):
+        host = headers.get("Host", "").lower()
+        # A proxy adds X-Forwarded-For. Judge those by sign-in, whatever Host they claim:
+        # Tailscale sets Tailscale-User-Login itself and drops any the caller sent.
+        if headers.get("X-Forwarded-For") is None:
+            return host in hosts
+        return remote is not None and (host, headers.get("Tailscale-User-Login", "").lower()) == remote
+
+    # Answers are worked out here and collected by the page in short requests, so a
+    # phone that locks or loses signal picks up where it left off.
+    answers = {}
+
+    def ask(body):
+        job = {"events": [], "done": False, "stop": False}
+        number = secrets.token_urlsafe(8)
+        answers[number] = job
+        for old in list(answers)[:-20]:
+            answers.pop(old)["stop"] = True
+
+        def work():
+            events = chat.answer(foundry, busy, body)
+            try:
+                for event in events:
+                    job["events"].append(event)
+                    if job["stop"]:
+                        break
+            except Exception as why:
+                job["events"].append({"type": "error", "text": f"{type(why).__name__}: {why}"})
+            finally:
+                events.close()
+                job["done"] = True
+
+        threading.Thread(target=work, daemon=True).start()
+        return {"id": number}
+
+    def job_for(body):
+        if body.get("id") not in answers:
+            raise foundry.Stop("that answer is gone (was the server restarted?). Ask again.")
+        return answers[body["id"]]
+
+    def collect(body):
+        job = job_for(body)
+        done = job["done"]  # read first, so a last event can't be missed
+        return {"events": job["events"][int(body.get("from", 0)):], "done": done}
+
+    chat_posts = {
+        "/api/chat": ask,
+        "/api/chat/events": collect,
+        "/api/chat/stop": lambda body: job_for(body).update(stop=True),
+    }
 
     def listed(path):
         if path not in foundry.projects():
@@ -97,11 +152,11 @@ def serve(foundry, port):
             body = {"success": error is None, "data": data, "error": error}
             self.send(status, "application/json", json.dumps(body).encode())
 
-        def api(self, work, argument):
+        def api(self, work, argument, lock=busy):
             if not secrets.compare_digest(self.headers.get("X-Foundry-Token", ""), token):
                 return self.reply(403, error="reload the page")
             try:
-                with busy:
+                with lock:
                     data = work(argument)
             except foundry.Stop as why:
                 return self.reply(200, error=str(why))
@@ -109,29 +164,9 @@ def serve(foundry, port):
                 return self.reply(500, error=f"{type(why).__name__}: {why}")
             self.reply(200, data)
 
-        def chat(self, body):
-            """One JSON event per line, as they happen. No lock held: answers take a while."""
-            if not secrets.compare_digest(self.headers.get("X-Foundry-Token", ""), token):
-                return self.reply(403, error="reload the page")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/x-ndjson")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()  # no length: the body ends when the connection closes
-            events = chat.answer(foundry, busy, body)
-            try:
-                for event in events:
-                    self.wfile.write(json.dumps(event).encode() + b"\n")
-                    self.wfile.flush()
-            except OSError:
-                pass  # the page was closed: stop asking the model
-            except Exception as why:
-                self.wfile.write(json.dumps({"type": "error", "text": f"{type(why).__name__}: {why}"}).encode() + b"\n")
-            finally:
-                events.close()
-
         def do_GET(self):
-            if self.headers.get("Host") not in hosts:
-                return self.reply(403, error="wrong host")
+            if not allowed(self.headers):
+                return self.reply(403, error="not allowed from here")
             url = urlparse(self.path)
             if url.path == "/":
                 nonce = secrets.token_urlsafe(12)
@@ -146,9 +181,9 @@ def serve(foundry, port):
             self.reply(404, error="not found")
 
         def do_POST(self):
-            if self.headers.get("Host") not in hosts:
-                return self.reply(403, error="wrong host")
-            work = self.chat if self.path == "/api/chat" else posts.get(self.path)
+            if not allowed(self.headers):
+                return self.reply(403, error="not allowed from here")
+            work = chat_posts.get(self.path) or posts.get(self.path)
             if not work:
                 return self.reply(404, error="not found")
             try:
@@ -156,15 +191,16 @@ def serve(foundry, port):
                 body = json.loads(self.rfile.read(min(length, 500_000)) or b"{}")
             except ValueError:
                 return self.reply(400, error="bad request")
-            if self.path == "/api/chat":
-                return work(body)
-            self.api(work, body)
+            # Chat takes the lock only inside the lookups that need it.
+            self.api(work, body, nullcontext() if self.path in chat_posts else busy)
 
     try:
         server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     except OSError as why:
         raise foundry.Stop(f"can't use port {port} ({why.strerror}). Try --port {port + 1}.")
     print(f"foundry web: http://127.0.0.1:{port}  (ctrl-c to stop)", flush=True)
+    if remote:
+        print(f"over tailscale serve: https://{remote[0]}  for {remote[1]}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

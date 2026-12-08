@@ -26,7 +26,7 @@ cd foundry
 ```
 
 Use a full clone, not a shallow one: `adopt` reads the history. You need git and
-Python 3 (the Chat tab needs more: see below). Run every command below from this
+Python 3 ([the Chat tab](WEB-UI.md#start-it) needs more). Run every command below from this
 folder.
 
 ## Add a project
@@ -72,7 +72,7 @@ the project. To see how ready it is, run `/assess` there.
 | `skip` | You removed this file or rule, so it stays removed |
 | `CONFLICT` | You and the kit changed the same lines. Nothing is applied |
 
-For a conflict, compare the two, then run the update again with
+For a conflict, [compare the two](#settling-a-conflict), then run the update again with
 `--keep <file>` (yours) or `--take <file>` (the kit's). To combine them, take one
 and edit the file afterwards.
 
@@ -100,54 +100,14 @@ bin/foundry projects                  # version, pending changes and assess scor
 
 ## The web interface
 
+Everything above except installing is also on a page, with a Chat tab for asking
+about changes and improvements:
+
 ```bash
 bin/foundry web                 # then open http://127.0.0.1:5190
 ```
 
-`--port` picks another port. Stop it with ctrl-c.
-
-| On the page | Does |
-| --- | --- |
-| **Update from** | GitHub main, or the files in this foundry folder |
-| **Check for updates** | Fetches from GitHub and compares every project |
-| **Pull from GitHub** | Updates the foundry folder itself. Only on `main` with nothing uncommitted; restart the server if the command or page changed |
-| **Add project** / **Remove** | Edits your list |
-| **Adopt** | For a project with a factory and no `factory/.foundry/` |
-| **Review update** | Shows every file, the full diff, and **Keep mine** / **Take the kit's** for conflicts |
-| **Apply update** | Enabled once you tick that you've read the changes |
-
-The page changes a project's factory files and nothing else: commit them in the
-project yourself. It does not install the factory (use `install.sh`), commit, or
-push.
-
-It can rewrite the instructions your agents follow, so it listens only on this
-machine, refuses other host names, and needs the token in the page it served.
-Don't put it behind a proxy or a shared server: it has no sign-in.
-
-### The Chat tab
-
-Ask about changes and improvements in your own words: "what is waiting to be
-approved?", "did rule 004 help?", "what should we fix next?". Setup is in the
-[README](../README.md#update-an-installed-repo): a key in `.env` and the SDK in
-`venv/`.
-
-A small model rates each question, then one of three answers it:
-
-| Question | Model |
-| --- | --- |
-| One fact or a short list | Claude Haiku 5.5 |
-| Explaining a change or one project | Claude Sonnet 5.5 |
-| Comparing, finding causes, advising | Claude Opus 5.5 |
-
-- **It only reads.** It sees `factory/`, `.claude/`, `.agents/` and `AGENTS.md`
-  of listed projects, the foundry's `kit/` and `docs/`, and pending updates. It
-  never reads `.env` files or your application code, and can't change anything.
-- **It leaves your machine.** Your questions and whatever it reads are sent to
-  the Claude API. Remove a project from the list to keep it out.
-- **It costs money**, billed to your key. A lookup is a fraction of a cent; a
-  question that reads many files with Opus can be tens of cents. Each call's
-  model, tokens and time are logged in `~/.foundry/chat-usage.jsonl`.
-- The conversation is kept only in the open page: reloading clears it.
+See [WEB-UI.md](WEB-UI.md), including how to use it from your phone.
 
 ## Accepting an update
 
@@ -194,8 +154,16 @@ A conflict means you and the kit changed the same lines. The choice covers the
 | **Keep mine** (`--keep`) | Your file stays exactly as it is | All of the kit's changes to that file in this update. You won't be asked about them again |
 | **Take the kit's** (`--take`) | The kit's file replaces yours | All your changes to that file, including rules your factory added to it |
 
-To have both, note what the other side changed (the diff, before you apply),
-choose one, then edit the file by hand before you commit.
+The diff leaves out files in conflict. To see how yours differs from the kit's,
+run this in the foundry folder (with **this folder** or `--local`, compare with
+`kit/<file>` instead):
+
+```bash
+git show origin/main:kit/<file> | diff /path/to/project/<file> -
+```
+
+To have both, choose one, then copy the other side's lines in by hand before you
+commit.
 
 If you take the kit's version of a file that one of your improvements changed,
 its record in `factory/improvements/` still says `applied`. Change it to
