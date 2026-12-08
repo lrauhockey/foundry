@@ -65,7 +65,7 @@ nothing uncommitted.
 2. For each conflict choose **Keep mine** or **Take the kit's**. The choice
    covers the whole file.
 3. Tick **I have read the changes**, then **Apply update**.
-4. In the project: `git diff`, commit `factory/`, `.claude/` and `.agents/`, and
+4. In the project: `git diff`, commit `factory/`, `.claude/`, `.agents/` and `.opencode/commands/`, and
    start a new agent session.
 
 The page changes a project's factory files and nothing else. It does not install
@@ -96,7 +96,7 @@ A deep question can take a minute. The server works it out on its own, so you ca
 lock your phone or switch apps: the page collects the answer when you return,
 showing "connection lost, reconnecting…" if it has to.
 
-- **It only reads.** It sees `factory/`, `.claude/`, `.agents/` and `AGENTS.md`
+- **It only reads.** It sees `factory/`, `.claude/`, `.agents/`, `.opencode/commands/` and `AGENTS.md`
   of listed projects, the foundry's `README.md`, `VERSION`, `kit/` and `docs/`,
   and pending updates. It never reads `.env` files or your application code, and
   can't change anything.

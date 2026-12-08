@@ -1,0 +1,47 @@
+# Running roles, in any tool
+
+Your tool's file in this folder says which way to use and what differs.
+
+## With subagents
+
+Use this when your tool can start an agent with its own context that can read
+files, run commands and write files.
+
+- **Running a role**: start a general-purpose subagent with the prompt
+  `Read <repo>/factory/roles/<role>.md in full and follow it exactly; those are
+  your instructions.` followed by the prompt the playbook gives. Then check the
+  file it should have written exists.
+- **Review round**: start all reviewers together if your tool runs subagents in
+  parallel, else one after another. Wait for all of them.
+- **Resuming the builder**: send the playbook's resume message to the same
+  subagent. If your tool can't message a finished one, start a new builder with
+  that message, telling it to read `build.md` and the round's reviews first.
+- If subagents are unavailable, or one can't run commands or write files, play
+  the roles yourself instead. Say that you are doing so.
+
+## Playing the roles yourself
+
+1. Say `▶ <role>` so the user can follow along.
+2. Read `factory/roles/<role>.md` in full. For as long as you play the role,
+   those are your only instructions, and the playbook's prompt is your input.
+3. Do exactly what it says and write exactly the file it says, then check the
+   file exists and its first line is what the playbook expects.
+4. Step back out to orchestrator and continue the playbook.
+
+Stay honest across roles. When you review or approve, judge only from the files,
+the diff and what you run or see, as if someone else built it. When you build,
+don't soften the work to get past the review you know is coming. Run reviewers
+in this order: security, ux, ui, code, then any added ones, and write each
+verdict to `job.json` as soon as its file exists. To resume the builder, play it
+again, re-reading `build.md` and the round's reviews first.
+
+## Always
+
+- **Shell**: run every command for the job from its worktree
+  (`cd <worktree> && …`); you stay in the main checkout.
+- **Browser**: roles use `agent-browser`. Without it, use your tool's browser if
+  it has one, on the role's port, without signing in or submitting forms. With
+  neither, the role says so and judges from the code.
+- **Permissions**: the job's worktree is a folder beside the repo, and jobs
+  commit with git. If your tool blocks either, ask the user. Never turn off a
+  sandbox or approval setting yourself.

@@ -541,7 +541,7 @@ async function renderLearning() {
     <tr><th>Job</th><th>Tool</th><th>Ended</th><th>Rounds</th><th>Changes</th></tr>
     ${last.slice().reverse().map((r) => `<tr>
       <td class="m">${esc(r.job)}</td>
-      <td class="m">${esc(r.runtime === 'antigravity' ? 'agy' : 'cc')}</td>
+      <td class="m">${esc({ 'claude-code': 'cc', antigravity: 'agy', opencode: 'oc' }[r.runtime] || r.runtime || 'cc')}</td>
       <td><span class="pill ${r.ended === 'merged' ? 'good' : 'stop'}">${esc(r.ended)}</span></td>
       <td class="m">${esc(r.rounds)}</td><td class="m">${esc(changes(r))}</td></tr>`).join('')}
     </table>` : '<div class="empty">No finished runs yet.</div>'

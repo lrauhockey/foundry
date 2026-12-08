@@ -27,10 +27,14 @@ import tempfile
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
+TOOL_DIRS = (".claude", ".agents", ".opencode")
+# What an install owns. OpenCode keeps other things in .opencode/, so only its commands.
+KIT_PATHS = ("factory", ".claude", ".agents", ".opencode/commands")
 LESSONS = "factory/lessons.md"  # the old single file, split into factory/lessons/
 SENSITIVE = (
     "factory/playbook.md", "factory/roles/approver.md", "factory/roles/coach.md",
-    "factory/roles/auditor.md", "factory/answer-key/run.sh", ".claude/", ".agents/",
+    "factory/roles/auditor.md", "factory/answer-key/run.sh", "factory/runtimes/",
+    ".claude/", ".agents/", ".opencode/",
 )
 ACTIVE_STAGES = {"spec", "build", "review", "approve"}
 # This machine's project list. Paths are private, so it lives outside the repo.
@@ -61,14 +65,14 @@ def write(repo, rel, data):
 
 
 def base_path(repo, rel):
-    # Never store copies under .claude/ or .agents/: the tools would load them.
-    parts = ["_" + p[1:] if p in (".claude", ".agents") else p for p in rel.split("/")]
+    # Never store copies under the tools' own folders: they would load them.
+    parts = ["_" + p[1:] if p in TOOL_DIRS else p for p in rel.split("/")]
     return repo.joinpath("factory", ".foundry", "base", *parts)
 
 
 def base_files(repo):
     root = repo / "factory" / ".foundry" / "base"
-    names = {"_claude": ".claude", "_agents": ".agents"}
+    names = {"_" + d[1:]: d for d in TOOL_DIRS}
     return {
         "/".join(names.get(p, p) for p in f.relative_to(root).parts): f.read_bytes()
         for f in root.rglob("*") if f.is_file()
@@ -352,7 +356,7 @@ def report(repo, source, keep=(), take=()):
 # --- apply ------------------------------------------------------------------
 
 def check_safe(repo):
-    dirty = git("status", "--porcelain", "--", "factory", ".claude", ".agents",
+    dirty = git("status", "--porcelain", "--", *KIT_PATHS,
                 ":!factory/metrics.jsonl", ":!factory/backlog.md", ":!factory/.foundry",
                 ":!factory/assessment", cwd=repo).stdout.decode().strip()
     if dirty:
@@ -405,7 +409,7 @@ def update(repo, source, args):
                 raise Stop("nothing was changed")
     apply_update(repo, source, info["writes"])
     if info["writes"]:
-        print("updated. Review with git diff, commit factory/ .claude/ .agents/, "
+        print("updated. Review with git diff, commit factory/ .claude/ .agents/ .opencode/commands/, "
               "and start a new session so new agents load.")
 
 
@@ -445,7 +449,7 @@ def project_status(path, source):
         score = read(repo / "factory" / "assessment" / "score.json")
         row["score"] = json.loads(score).get("score") if score else None
         row["trial"] = on_trial(repo)
-        dirty = git("status", "--porcelain", "--", "factory", ".claude", ".agents", cwd=repo, check=False)
+        dirty = git("status", "--porcelain", "--", *KIT_PATHS, cwd=repo, check=False)
         row["uncommitted"] = len(dirty.stdout.decode().splitlines())
         lock = load_lock(repo)
         if not lock:

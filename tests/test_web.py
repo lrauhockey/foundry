@@ -169,7 +169,7 @@ class WebTest(unittest.TestCase):
 
     def open_page(self):
         self.page.goto(self.url)
-        expect(self.page.locator("#foundry")).to_contain_text("3.0.0")
+        expect(self.page.locator("#foundry")).to_contain_text((HERE / "VERSION").read_text().strip())
 
     def add_project(self):
         self.page.fill("#path", str(self.app))

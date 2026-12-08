@@ -228,7 +228,7 @@ at least three gaps unless you really can't find three.
 
 ### `UPLIFT.md` — for a coding agent
 
-A document Claude Code or Antigravity can follow, in a fresh session, with only
+A document any coding agent can follow, in a fresh session, with only
 this file and the repo. Start with a short brief: what the repo is, how to run
 and test it, the score, and these rules for the agent:
 

@@ -23,7 +23,14 @@ git -C "$repo" add . && git -C "$repo" -c user.email=t@t -c user.name=t commit -
 check "install succeeds" '[ $? -eq 0 ]'
 check "playbook installed" '[ -f "$repo/factory/playbook.md" ]'
 check "claude skill installed" '[ -f "$repo/.claude/skills/factory/SKILL.md" ]'
-check "antigravity skill installed" '[ -f "$repo/.agents/skills/factory/SKILL.md" ]'
+check "shared skill installed" '[ -f "$repo/.agents/skills/factory/SKILL.md" ]'
+# Some tools read both folders, so which one they pick must not matter.
+check "both skill folders hold the same skills" 'diff -r "$repo/.claude/skills" "$repo/.agents/skills" >/dev/null'
+check "opencode commands installed" '[ -f "$repo/.opencode/commands/factory.md" ] && [ -f "$repo/.opencode/commands/assess.md" ]'
+named="$(grep -oE '\| `[a-z-]+` \|$' "$repo/.agents/skills/factory/SKILL.md" | tr -d '|` ' | grep -vxE 'other|runtime')"
+check "six tools are named" '[ "$(echo "$named" | wc -l | tr -d " ")" = 6 ]'
+check "every tool has its runtime file" '(for r in $named common; do [ -f "$repo/factory/runtimes/$r.md" ] || exit 1; done)'
+check "runtime is detected by default" 'grep -q "\"runtime\": \"auto\"" "$repo/factory/config.json"'
 check "assess skills and procedure installed" '[ -f "$repo/.claude/skills/assess/SKILL.md" ] && [ -f "$repo/.agents/skills/assess/SKILL.md" ] && [ -f "$repo/factory/assess.md" ]'
 check "9 claude agents" '[ "$(ls "$repo/.claude/agents" | wc -l | tr -d " ")" = 9 ]'
 check "9 roles" '[ "$(ls "$repo/factory/roles" | wc -l | tr -d " ")" = 9 ]'
@@ -31,7 +38,7 @@ check "run.sh executable" '[ -x "$repo/factory/answer-key/run.sh" ]'
 check "jobs gitignored" 'grep -qxF "/factory/jobs/" "$repo/.gitignore"'
 check "AGENTS.md stub written" '[ -f "$repo/AGENTS.md" ]'
 check "fresh install is recorded" '[ -f "$repo/factory/.foundry/lock.json" ]'
-check "no base copies the tools would load" '[ -z "$(find "$repo/factory/.foundry" -name .claude -o -name .agents)" ]'
+check "no base copies the tools would load" '[ -z "$(find "$repo/factory/.foundry" -name .claude -o -name .agents -o -name .opencode)" ] && [ -f "$repo/factory/.foundry/base/_opencode/commands/factory.md" ]'
 
 snapshot() { (cd "$repo" && find . -path ./.git -prune -o -type f -print0 | sort -z | xargs -0 shasum) ; }
 snapshot > "$tmp/s1"

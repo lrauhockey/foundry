@@ -7,10 +7,8 @@ proposals or audits yourself. Roles do the work and each writes its own file; yo
 the job along and keep `job.json` current.
 
 This file is the same for every runtime. How you **run a role** depends on the
-tool you are in, and your adapter (the `factory` skill) says how:
-
-- **Claude Code**: spawn the subagent of that name; reviewers run in parallel.
-- **Antigravity**: play the role yourself, one at a time; see the adapter.
+tool you are in: the `factory` skill picks your tool's file in
+`factory/runtimes/`.
 
 Each role's instructions live in `factory/roles/<role>.md`. The prompt you give
 a role is in this file; the role reads its own instructions.
@@ -75,7 +73,7 @@ The factory can grow. At the start of a job, and again after a resume, look for:
 ## Parallel jobs
 
 Every job runs in its own git worktree on its own branch, so several jobs can
-run at once, one per session (Claude Code or Antigravity). Your session
+run at once, one per session, in any supported tool. Your session
 orchestrates only the job it started or was handed.
 
 - Your session stays in the main checkout. Roles work in the job's worktree.
@@ -93,7 +91,8 @@ session) and `<name>` is its folder name. `factory/jobs/` is gitignored runtime
 state that never lands in a commit. Everything else in `factory/` is tracked.
 
 ```
-<repo>/factory/config.json                    improvement_level, max_resumes, port_base
+<repo>/factory/config.json                    runtime, improvement_level, max_resumes, port_base
+<repo>/factory/runtimes/<tool>.md             how each tool runs the roles
 <repo>/factory/backlog.md                     queue for /factory next
 <repo>/factory/stories/<id>-<slug>.md         user stories the backlog points to
 <repo>/factory/lessons/<slug>.md              learned rules for any repo, one per file (kit scope)
@@ -128,7 +127,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
   "reviews": { "security": "CHANGES", "ux": "PASS", "ui": "pending", "code": "PASS" } }
 ```
 
-- `runtime` is `claude-code` or `antigravity`: the tool running this session.
+- `runtime` is the tool running this session, as the `factory` skill names it.
 - `stage` is one of `spec`, `questions`, `build`, `review`, `approve`,
   `merged`, `needs-human`. Worktree setup counts as `spec`.
 - `questions` is how many questions the spec has asked the user so far.
@@ -361,7 +360,7 @@ The job must be in `needs-human`.
 1. Write the note, verbatim, to `factory/jobs/<job-id>/rework-<k>.md`, where `k`
    is the next unused number. Add 1 to `reworks` and set `resumes` to 0.
 2. Set `stage: "build"`.
-3. Run a fresh `builder` (in Claude Code named `builder-<job-id>`) with the prompt
+3. Run a fresh `builder` with the prompt
    `<paths> Rework: read rework-<k>.md and address it, then update build.md for round N+1. Port: <port>.`
    (`N` is the job's last round.) A rework run gets a fresh `max_resumes`.
 4. Continue from **Build check**, exactly like a new job. Its **Run ends**

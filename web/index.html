@@ -312,7 +312,7 @@ $("apply").onclick = () => run(async () => {
   const result = await call("/api/apply", { path, keep, take, digest, source: $("source").value });
   closeReview();
   await load();
-  say(`Updated ${name}: ${result.changed} files. In that project, review with git diff, then:\ngit add factory .claude .agents && git commit -m "factory: update from foundry"\nStart a new agent session so new agents load.`, "good");
+  say(`Updated ${name}: ${result.changed} files. In that project, review with git diff, then:\ngit add factory .claude .agents .opencode/commands && git commit -m "factory: update from foundry"\nStart a new agent session so new agents load.`, "good");
 });
 $("close").onclick = closeReview;
 $("check").onclick = () => run(async () => { closeReview(); await load(true); }, $("check"));

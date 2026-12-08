@@ -66,7 +66,7 @@ TOOLS = [
          "conflicts and the diff.", project=PROJECT),
 ]
 
-READABLE = ("factory", ".claude", ".agents", "AGENTS.md")
+READABLE = ("factory", ".claude", ".agents", ".opencode/commands", "AGENTS.md")
 FOUNDRY_READABLE = ("docs", "kit", "README.md", "VERSION")
 PART = 40_000
 

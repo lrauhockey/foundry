@@ -1,12 +1,14 @@
 # Self-improving software factory
 
-A feature factory for Claude Code and Antigravity that gets better after every
-feature it ships. You give it a one-line feature or a user story. It writes a
-spec, asks you anything only you can decide, builds it in its own git worktree,
-puts it through four reviews (security, UX, UI and code), approves it, and
-merges it into your local base branch (`main` by default). Then it **learns**:
-each mistake from a run becomes a permanent test, a coach proposes changes to
-the factory's own instructions, and an auditor grades the factory as a whole.
+A feature factory for Claude Code, Codex, GitHub Copilot, Antigravity, Grok
+Build and OpenCode that gets better after every feature it ships. First it
+[assesses your repo](#2-assess-the-repo). Then you give it a one-line feature or
+a user story. It writes a spec, asks you anything only you can decide, builds it
+in its own git worktree, puts it through four reviews (security, UX, UI and
+code), approves it, and merges it into your local base branch (`main` by
+default). Then it **learns**: each mistake from a run becomes a permanent test,
+a coach proposes changes to the factory's own instructions, and an auditor
+grades the factory as a whole.
 
 What real runs have changed so far is in
 [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md).
@@ -16,6 +18,21 @@ It is built on the
 (v1: local merges, markdown backlog). The learning loop follows the
 generator / verifier / coach method from
 [How To Build Self-Improving AI Agents with Claude](https://www.youtube.com/watch?v=UUg5oij7ptw).
+
+## Supported tools
+
+| Tool | Build a feature | Assess a repo | Tried so far |
+| --- | --- | --- | --- |
+| Claude Code | `/factory …` | `/assess` | Real jobs |
+| OpenAI Codex | `$factory …` | `$assess` | Not tried |
+| GitHub Copilot CLI | `/factory …` | `/assess` | Not tried |
+| Google Antigravity | `/factory …` | `/assess` | Earlier version only |
+| Grok Build | `/factory …` | `/assess` | Not tried |
+| OpenCode | `/factory …` | `/assess` | Commands load; no job yet |
+
+The factory detects which tool it is in, or you can set `runtime` in
+[the config](#settings). Setup, differences and what has been tried are in
+[docs/TOOLS.md](docs/TOOLS.md). The examples below use `/`; in Codex, type `$`.
 
 ## How a job runs
 
@@ -81,34 +98,65 @@ improvements like any other: you approve them at level 2, level 3 adds them
 itself, and each goes on trial. The dashboard shows the open weaknesses from the
 last audit.
 
-## One set of prompts, two tools
+## One set of prompts
 
-All instructions live in plain markdown that both tools read:
+All instructions live in plain markdown that every tool reads:
 
 - `factory/playbook.md`: the orchestrator's procedure.
 - `factory/roles/<role>.md`: one file per role, nine to start with.
 - `factory/lessons/`: learned rules for any repo, one file each.
 - `factory/lessons-repo.md`: learned rules for this repo.
+- `factory/runtimes/<tool>.md`: the little that differs between tools.
 
-The tool-specific files are thin adapters that point at them:
+When the coach improves a role, every tool picks up the change on its next run,
+and each run records its `runtime`, so the coach can tell which tool struggles
+where.
 
-| | Claude Code | Antigravity |
-| --- | --- | --- |
-| Entry point | `.claude/skills/factory/SKILL.md` | `.agents/skills/factory/SKILL.md` |
-| Roles | a subagent per role (`.claude/agents/*.md`); reviewers run in parallel | the agent plays each role in turn; reviewers run one after another |
-| Browser checks | `agent-browser` CLI (`npm i -g agent-browser`) | built-in browser |
+## Getting started
 
-So when the coach improves a role, both tools pick up the change on their next
-run. Each run records its `runtime`, so the coach can tell which tool
-struggles where.
-
-## Install into a repo
+### 1. Install into your repo
 
 ```bash
 ./install.sh /path/to/your-repo        # copies missing files; safe to re-run
 ```
 
-Then, in that repo:
+### 2. Assess the repo
+
+Do this before building anything: the factory can only check what the repo lets
+it check. Start your coding tool in the repo and run:
+
+```
+/assess                  score this repo
+/assess <directory>      score another one, even without the factory installed
+```
+
+It reads the repo, runs its tests if you allow it, and scores it out of 100 on
+unit tests, UI (Playwright) tests, characterization tests, architecture
+documentation, coding standards, user stories, infrastructure and diagrams, a
+reproducible build and safety. It asks a few questions it can't settle from the
+files (does it have a UI, what is out of scope, may it run the tests), and never
+changes your code. It writes to `factory/assessment/` in the assessed repo:
+
+- `ASSESSMENT.md`: the report, with the score and band at the top
+  (`FACTORY READINESS: 62 / 100 — Needs work`), the evidence for each area and
+  the gaps.
+- `UPLIFT.md`: ordered tasks to bring the repo up to standard (tests first, then
+  docs, standards and stories). In a new session, ask your coding tool to follow
+  it.
+- `score.json` and `score-history.jsonl`: the score now, and over time.
+
+| Score | Band | What to do |
+| --- | --- | --- |
+| 85–100 | Ready | Build |
+| 70–84 | Nearly ready | Start with low-risk features while you work the uplift plan |
+| 45–69 | Needs work | Work the uplift plan first |
+| 0–44 | Not ready | Work the uplift plan by hand or with a single agent |
+
+A repo with no runnable tests can't score above 50. The tables and caps are in
+[kit/factory/assess.md](kit/factory/assess.md). Run `/assess` again after uplift
+work to see the change.
+
+### 3. Set up the factory
 
 1. Fill in `AGENTS.md`. The installer writes a stub if you have neither
    AGENTS.md nor CLAUDE.md. List the fresh-checkout setup, the dev server
@@ -116,11 +164,19 @@ Then, in that repo:
    has nothing repo-specific of its own.
 2. Set `base_branch` in `factory/config.json` if jobs shouldn't start from and
    merge into `main`. For example, use `dev` in a repo where a promote script
-   moves `dev` to prod. Commit `factory/`, `.claude/`, `.agents/` and
-   `.gitignore` on that branch. Only `factory/jobs/` is ignored. Improvements
-   and answer-key cases are committed.
-3. Optional: install `agent-browser` for the browser checks in Claude Code.
+   moves `dev` to prod. Commit `factory/`, `.claude/`, `.agents/`,
+   `.opencode/commands/` and `.gitignore` on that branch. Only `factory/jobs/`
+   is ignored. Improvements and answer-key cases are committed.
+3. Optional: install `agent-browser` for the browser checks.
    Without a browser, the roles say so and judge from the code.
+
+### 4. Build a feature
+
+```
+/factory add a footer with the current year
+```
+
+All the commands are under [Use](#use).
 
 ## The web interface
 
@@ -172,7 +228,7 @@ It refuses while a job is running or factory files are uncommitted, and warns
 when a rule is on trial. Updates are instructions your agents will execute, so
 read the diff; files that change gates or tools are marked.
 
-Afterwards commit `factory/`, `.claude/` and `.agents/`, and start a new session
+Afterwards commit `factory/`, `.claude/`, `.agents/` and `.opencode/commands/`, and start a new session
 so new agents load. Teammates get the update with an ordinary `git pull`.
 
 `factory/.foundry/` records what was installed; commit it. A repo installed
@@ -192,6 +248,7 @@ update, keeping your own rules.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `runtime` | `auto` | Which coding tool is running; [detected](docs/TOOLS.md) unless you set it |
 | `base_branch` | `main` | Where jobs start from and merge into |
 | `improvement_level` | `2` | Who applies the factory's changes to itself (see above) |
 | `max_resumes` | `2` | Extra build rounds a run gets after the first review |
@@ -200,9 +257,10 @@ update, keeping your own rules.
 
 ## Use
 
-In Claude Code or Antigravity, from the repo root:
+In any [supported tool](#supported-tools), from the repo root:
 
 ```
+/assess [directory]                             score how ready a repo is
 /factory add a footer with the current year     build one feature
 /factory next                                   build the next ready item in factory/backlog.md
                                                 (user stories live in factory/stories/)
@@ -214,30 +272,6 @@ In Claude Code or Antigravity, from the repo root:
 /factory improve approve|reject|revert <id>
 /factory improve note "reviewers must check dark mode"
 ```
-
-### Check a repo before using the factory
-
-```
-/assess [directory]                             score how ready a repo is to be coded by the factory
-```
-
-`/assess` reads a repo, runs its tests if you allow it, and scores it out of 100
-on unit tests, UI (Playwright) tests, characterization tests, architecture
-documentation, coding standards, user stories, infrastructure and diagrams, a
-reproducible build and safety. It asks a few questions it can't settle from the
-files (does it have a UI, what is out of scope, may it run the tests). It writes
-three files to `factory/assessment/` in the assessed repo:
-
-- `ASSESSMENT.md`: the report, with the score and band at the top
-  (`FACTORY READINESS: 62 / 100 — Needs work`), the evidence for each area and
-  the gaps.
-- `UPLIFT.md`: ordered tasks a coding agent can follow in a fresh session to
-  bring the repo up to standard (tests first, then docs, standards and stories).
-- `score.json` and `score-history.jsonl`: the score now, and over time.
-
-A repo with no runnable tests can't score above 50. The tables and caps are in
-`kit/factory/assess.md`. To assess a repo that doesn't have the factory yet, run
-`/assess <path>` from one that does.
 
 Before building, a job pauses if the spec needs something only you can decide: a
 new dependency, a schema change, a product question and the like. What you
@@ -276,14 +310,15 @@ why, in `docs/IMPROVEMENTS.md`.
 
 ```
 install.sh, sync-back.sh, bin/foundry, web/, VERSION, repo-state.txt, tests/test-scripts.sh
-docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md, docs/WEB-UI.md
+docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md, docs/WEB-UI.md, docs/TOOLS.md
 kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
-             skills/  audits/
+             skills/  audits/  runtimes/
              backlog.md  dashboard.html  assess.md
   .claude/   skills/{factory,assess}/SKILL.md  agents/*.md
   .agents/   skills/{factory,assess}/SKILL.md
+  .opencode/ commands/{factory,assess}.md
 ```
 
 Run `tests/test-scripts.sh` after changing the scripts, and the browser tests

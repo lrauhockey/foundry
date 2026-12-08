@@ -43,7 +43,8 @@ while IFS= read -r -d '' src; do
   rel="${src#"$kit"/}"
   dst="$target/$rel"
   base="${rel/#.claude\//_claude/}"
-  base="$target/factory/.foundry/base/${base/#.agents\//_agents/}"
+  base="${base/#.agents\//_agents/}"
+  base="$target/factory/.foundry/base/${base/#.opencode\//_opencode/}"
   if [ ! -e "$dst" ]; then
     [ -e "$base" ] && continue # installed before and removed on purpose
     mkdir -p "$(dirname "$dst")"
@@ -109,4 +110,4 @@ if $fresh; then
 fi
 
 echo "done: $added added, $kept kept"
-echo "next: commit factory/, .claude/, .agents/ and .gitignore in $target, then run /factory <feature>"
+echo "next: commit factory/, .claude/, .agents/, .opencode/commands/ and .gitignore in $target, then run /factory <feature> (in Codex: \$factory)"

@@ -36,7 +36,8 @@ touched_by() {
 
 base_of() {
   local rel="${1/#.claude\//_claude/}"
-  echo "$repo/factory/.foundry/base/${rel/#.agents\//_agents/}"
+  rel="${rel/#.agents\//_agents/}"
+  echo "$repo/factory/.foundry/base/${rel/#.opencode\//_opencode/}"
 }
 
 # Does the file match any version the template has had?

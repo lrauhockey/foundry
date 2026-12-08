@@ -37,7 +37,8 @@ folder.
 | Has a factory but no `factory/.foundry/` | `bin/foundry adopt /path/to/project` |
 | Was set up by a teammate and has `factory/.foundry/` | Nothing: `git pull` the project |
 
-Then commit `factory/`, `.claude/`, `.agents/`, `.gitignore` and `AGENTS.md` in
+Then commit `factory/`, `.claude/`, `.agents/`, `.opencode/commands/`,
+`.gitignore` and `AGENTS.md` in
 the project. To see how ready it is, run `/assess` there.
 
 ## Update from the main repo
@@ -57,10 +58,10 @@ the project. To see how ready it is, run `/assess` there.
    ```
 4. In the project, review and commit:
    ```bash
-   git add factory .claude .agents
+   git add factory .claude .agents .opencode/commands
    git commit -m "factory: update from foundry"
    ```
-5. Start a new Claude Code or Antigravity session there.
+5. Start a new session there in your [coding tool](TOOLS.md).
 
 ### What the output means
 
@@ -130,8 +131,8 @@ would a change to your build pipeline, above all the files marked
    changed yet.
 3. **Settle any conflicts** (below).
 4. Tick **I have read the changes**, then **Apply update**.
-5. In the project: `git diff`, then commit `factory/`, `.claude/` and
-   `.agents/`.
+5. In the project: `git diff`, then commit `factory/`, `.claude/`,
+   `.agents/` and `.opencode/commands/`.
 6. Start a new agent session there.
 
 ### What Apply does
@@ -180,7 +181,7 @@ the result came from the rule or the update. Waiting is cleaner.
 Before you commit, in the project:
 
 ```bash
-git stash push -u -- factory .claude .agents
+git stash push -u -- factory .claude .agents .opencode/commands
 ```
 
 This sets the update aside, along with any other uncommitted files in those

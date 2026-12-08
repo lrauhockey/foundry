@@ -1,25 +1,30 @@
 ---
 name: factory
-description: Run the self-improving software factory. Use when the user types /factory <feature>, /factory next, /factory answer <job-id> <answers>, /factory approve <job-id>, /factory rework <job-id> <note>, /factory audit, or /factory improve [approve|reject|revert <id> | note "<text>"]. The session that runs it becomes the orchestrator of the spec → build → review → approve → learn loop.
+description: Run the self-improving software factory. Use when the user types /factory (or $factory) followed by a feature, next, answer <job-id> <answers>, approve <job-id>, rework <job-id> <note>, audit, or improve [approve|reject|revert <id> | note "<text>"]. This session becomes the orchestrator of the spec → build → review → approve → learn loop.
 ---
 
-# Factory (Claude Code)
+# Factory
 
 Read `factory/playbook.md` in full and follow it. It is the factory's single
 source of truth and the coach may have changed it since your last run, so
-never work from memory. This file only says how Claude Code carries it out.
+never work from memory. This file only finds how your tool carries it out.
 
-- **Runtime**: write `"runtime": "claude-code"` in `job.json` and metrics.
-- **Running a role** means spawning the subagent of the same name with the
-  Agent tool (`subagent_type: "<role>"`) and the prompt the playbook gives.
-  Each subagent reads its own `factory/roles/<role>.md`.
-- **Builder**: spawn it with the name `builder-<job-id>`. To resume it after a
-  review round, send the playbook's resume message with `SendMessage` to
-  `builder-<job-id>`. For a rework, spawn a fresh one with the same name.
-- **Added agents**: if there is no subagent with a role's name yet (it was added
-  during this session), spawn a general-purpose one and tell it to read and
-  follow `factory/roles/<role>.md`.
-- **Review round**: spawn all reviewers **in one message**, so they run in
-  parallel, then wait for all of them.
-- **Coach**: spawn `coach` once per run, at **Run ends**, after the metrics
-  line is written.
+1. **Which tool are you?** If `runtime` in `factory/config.json` is set to
+   anything but `auto`, use that. Otherwise use the tool you are running in, as
+   your own instructions name it. Don't judge by the folders in the repo: every
+   tool's folders are there.
+
+   | You are | `runtime` |
+   | --- | --- |
+   | Claude Code | `claude-code` |
+   | OpenAI Codex | `codex` |
+   | GitHub Copilot (CLI or editor) | `copilot` |
+   | Google Antigravity | `antigravity` |
+   | Grok Build | `grok` |
+   | OpenCode | `opencode` |
+   | anything else, or you can't tell | `other` |
+
+2. Read `factory/runtimes/common.md`, then `factory/runtimes/<runtime>.md` if
+   there is one.
+3. Tell the user which runtime you are using, in one line, and write it as
+   `runtime` in `job.json` and metrics.
