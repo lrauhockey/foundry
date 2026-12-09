@@ -213,7 +213,7 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <p class="eyebrow">Assess · Generate · Improve</p>
 <h1>Foundry</h1>
 <p class="lead">Assess a repo, generate its software factory, and let the factory improve itself with every run.</p>
-<p class="meta">Claude Code · Antigravity · github.com/lrauhockey/foundry</p>
+<p class="meta">Claude Code · Codex · Copilot · Antigravity · Grok Build · OpenCode<br>github.com/lrauhockey/foundry</p>
 <aside>Foundry is a software factory for any git repo. It has three steps: assess how ready the repo is, generate the factory into it, then let the factory learn from every run and improve its own instructions. This talk starts with the history of factories, then goes through each step, ending with why a self-improving factory matters.</aside>
 </section>
 <section id="factories">
@@ -291,9 +291,9 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="arrow"></div>
 <div class="stage done rise" style="--i:2"><p class="tag" style="color:var(--deep)">03</p><h3>Improve</h3><p class="small" style="color:var(--deep)">Builds features, learns from each run and tests changes to its own instructions.</p><p class="code">/factory</p></div>
 </div>
-<div class="strip rise" style="--i:3"><p>Run /assess again at any time: the score history shows whether the repo is getting easier for the factory to work in.</p></div>
+<div class="strip rise" style="--i:3"><p>The first time, install, then run /assess before building anything. Run it again later to see the score move.</p></div>
 <div class="spacer"></div>
-<aside>This is the whole product in three steps. Assess tells you whether the repo gives the factory anything to verify its work against. Generate puts the factory in the repo as plain markdown. Improve is the recursive part: the factory builds features and also improves itself.</aside>
+<aside>This is the whole product in three steps. Assess tells you whether the repo gives the factory anything to verify its work against. Generate puts the factory in the repo as plain markdown. Improve is the recursive part: the factory builds features and also improves itself. In practice you install first, because that is what gives you the /assess command; from there it can also score a repo that doesn’t have the factory.</aside>
 </section>
 <section id="assess-areas">
 <div class="head">
@@ -341,7 +341,7 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <section id="assess-output">
 <div class="head">
 <p class="eyebrow">Step 1 · Assess</p>
-<h2>It writes a report, and a plan Claude Code can follow</h2>
+<h2>It writes a report, and a plan your coding agent can follow</h2>
 </div>
 <div class="spacer"></div>
 <div class="cards cols-3">
@@ -386,11 +386,11 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="cards cols-3">
 <div class="card rise" style="--i:1"><p class="tag">factory/roles/</p><h3>Nine roles</h3><p class="small">Spec-writer, builder, four reviewers (security, UX, UI, code), approver, coach and auditor. Each is a markdown file.</p></div>
 <div class="card rise" style="--i:2"><p class="tag">factory/</p><h3>Memory</h3><p class="small">The playbook, lessons, the answer key of past mistakes, metrics, improvement records and audits.</p></div>
-<div class="card rise" style="--i:3"><p class="tag">.claude/ · .agents/</p><h3>Entry points</h3><p class="small">The /factory and /assess commands, for Claude Code and Antigravity, from the same files.</p></div>
+<div class="card rise" style="--i:3"><p class="tag">.claude/ · .agents/ · .opencode/</p><h3>Entry points</h3><p class="small">The /factory and /assess commands, for all six supported tools.</p></div>
 </div>
 <div class="strip rise" style="--i:4"><p>The factory has nothing repo-specific. Your AGENTS.md, tests and stories are what it checks work against, which is why Assess comes first.</p></div>
 <div class="spacer"></div>
-<aside>The installer only adds missing files, so it is safe to run again. Because the roles are plain markdown, the coach can edit them, and both tools pick up the change. Repo-specific state, such as the config, the answer key and the metrics, stays in the repo and is never overwritten by an update.</aside>
+<aside>The installer only adds missing files, so it is safe to run again. Because the roles are plain markdown, the coach can edit them, and every tool picks up the change. Repo-specific state, such as the config, the answer key and the metrics, stays in the repo and is never overwritten by an update.</aside>
 </section>
 <section id="install">
 <div class="head">
@@ -401,12 +401,13 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="steps">
 <div class="step rise" style="--i:0"><p class="n">1</p><p class="t">Get the template</p><p class="codebox">git clone https://github.com/lrauhockey/foundry</p></div>
 <div class="step rise" style="--i:1"><p class="n">2</p><p class="t">Install into your repo</p><p class="codebox">./foundry/install.sh /path/to/your-repo</p></div>
-<div class="step rise" style="--i:2"><p class="n">3</p><p class="t">Fill in AGENTS.md</p><p class="codebox">setup · dev server + port · test · build · lint</p></div>
-<div class="step rise" style="--i:3"><p class="n">4</p><p class="t">Commit on main</p><p class="codebox">git add factory .claude .agents .gitignore AGENTS.md</p></div>
-<div class="step rise" style="--i:4"><p class="n">5</p><p class="t">Optional: browser checks</p><p class="codebox">npm i -g agent-browser</p></div>
+<div class="step rise" style="--i:2"><p class="n">3</p><p class="t">Assess it first</p><p class="codebox">/assess</p></div>
+<div class="step rise" style="--i:3"><p class="n">4</p><p class="t">Fill in AGENTS.md</p><p class="codebox">setup · dev server + port · test · build · lint</p></div>
+<div class="step rise" style="--i:4"><p class="n">5</p><p class="t">Commit on main</p><p class="codebox">git add factory .claude .agents .opencode .gitignore AGENTS.md</p></div>
+<div class="step rise" style="--i:5"><p class="n">6</p><p class="t">Optional: browser checks</p><p class="codebox">npm i -g agent-browser</p></div>
 </div>
 <div class="spacer"></div>
-<aside>The installer only adds missing files, so it is safe to run again. It adds factory/jobs to .gitignore and writes an AGENTS.md stub if the repo has none. The factory has nothing repo-specific of its own: AGENTS.md is where it learns how to set up, run and test your app.</aside>
+<aside>The installer only adds missing files, so it is safe to run again. Then start your coding tool in the repo and run /assess ($assess in Codex) before building anything. It adds factory/jobs to .gitignore and writes an AGENTS.md stub if the repo has none. The factory has nothing repo-specific of its own: AGENTS.md is where it learns how to set up, run and test your app.</aside>
 </section>
 <section id="pipeline">
 <div class="head">
@@ -535,25 +536,27 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 </section>
 <section id="tools" class="alt">
 <div class="head">
-<p class="eyebrow">Two tools</p>
-<h2>One set of prompts, Claude Code and Antigravity</h2>
+<p class="eyebrow">Six tools</p>
+<h2>One set of prompts, whichever tool you use</h2>
 </div>
 <div class="spacer"></div>
-<table class="grid">
-<tr class="top"><th style="width:22%"></th><th style="width:39%">Claude Code</th><th style="width:39%">Antigravity</th></tr>
-<tr><td>Entry point</td><td>.claude/skills (factory, assess)</td><td>.agents/skills (factory, assess)</td></tr>
-<tr><td>Roles</td><td>One subagent per role</td><td>The agent plays each role in turn</td></tr>
-<tr><td>Reviews</td><td>Four in parallel</td><td>Four one after another</td></tr>
-<tr><td>Browser checks</td><td>agent-browser CLI</td><td>Built-in browser</td></tr>
+<table class="grid" style="font-size:26px">
+<tr class="top"><th style="width:22%">Tool</th><th style="width:18%">You type</th><th style="width:34%">How roles run</th><th style="width:26%">Tried so far</th></tr>
+<tr><td>Claude Code</td><td>/factory</td><td>A subagent per role, own model</td><td>Real jobs</td></tr>
+<tr><td>OpenAI Codex</td><td>$factory</td><td>Worker subagents</td><td>Not tried</td></tr>
+<tr><td>GitHub Copilot CLI</td><td>/factory</td><td>Subagents, or in turn</td><td>Not tried</td></tr>
+<tr><td>Google Antigravity</td><td>/factory</td><td>Subagents, or in turn</td><td>Earlier version only</td></tr>
+<tr><td>Grok Build</td><td>/factory</td><td>General-purpose subagents</td><td>Not tried</td></tr>
+<tr><td>OpenCode</td><td>/factory</td><td>General subagents</td><td>Loads; no job yet</td></tr>
 </table>
-<div class="strip"><p>factory/playbook.md and factory/roles/*.md are the single source of truth. When the coach edits a role, both tools pick it up on their next run.</p></div>
+<div class="strip"><p>factory/playbook.md and factory/roles/*.md are the single source of truth. It detects which tool it is in, or you set runtime in config.json.</p></div>
 <div class="spacer"></div>
-<aside>Both tools read the same markdown. Only thin adapters differ. Every run records which tool ran it, so the coach can see whether problems cluster in one of them.</aside>
+<aside>Every tool reads the same markdown; only a short file per tool differs. Only Claude Code picks a model per role, and only it has run real jobs with this version, so treat a first job elsewhere as a test. Each run records its tool, so the coach can see whether problems cluster in one. Differences and setup are in docs/TOOLS.md.</aside>
 </section>
 <section id="use" class="alt">
 <div class="head">
 <p class="eyebrow">Run it</p>
-<h2>Commands, from the repo root in either tool</h2>
+<h2>Commands, from the repo root ($ instead of / in Codex)</h2>
 </div>
 <div class="spacer"></div>
 <div class="cmds">
@@ -569,7 +572,7 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <p class="code">cd factory &amp;&amp; python3 -m http.server</p><p class="small">Live dashboard at /dashboard.html</p>
 </div>
 <div class="spacer"></div>
-<aside>The same slash commands work in Claude Code and Antigravity. Nothing is ever pushed: merges and learning commits stay on your local main. The dashboard shows the job board plus improvements, answer-key cases and run metrics.</aside>
+<aside>The same commands work in all six tools; Codex uses $factory and $assess. Nothing is ever pushed: merges and learning commits stay on your local main. The dashboard shows the job board plus improvements, answer-key cases and run metrics.</aside>
 </section>
 <section id="web-run">
 <div class="head">
@@ -649,19 +652,19 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="card rise" style="--i:0"><h3>Keep the template current</h3>
 <p class="codebox">./sync-back.sh &lt;repo&gt; --dry-run</p>
 <p class="codebox">./sync-back.sh &lt;repo&gt;</p>
-<p class="codebox">./install.sh &lt;other-repo&gt; --update</p>
+<p class="codebox">bin/foundry update &lt;other-repo&gt; --local</p>
 <p class="small">Improvements marked scope: kit come back to the template. Repo state (config, lessons-repo.md, cases, metrics) stays put.</p></div>
 <div class="card rise" style="--i:1"><h3>Your first run</h3>
 <ol class="small">
-<li>Run /assess on the repo and work through UPLIFT.md</li>
-<li>Install Foundry and fill in AGENTS.md</li>
+<li>Install Foundry, then run /assess on the repo</li>
+<li>Work through UPLIFT.md and fill in AGENTS.md</li>
 <li>Run a small feature, such as a footer with the current year</li>
 <li>Read the coach’s first proposal and approve or reject it</li>
 </ol>
 <p class="small muted">Tried on one repo so far (19 jobs): the loop works, and it is too early to call it proven.</p></div>
 </div>
 <div class="spacer"></div>
-<aside>Improvements land in the repo where they were learned. Sync-back brings the general ones home to the template, and install --update pushes them out to your other repos. Start small: one feature, then review what the coach proposes.</aside>
+<aside>Improvements land in the repo where they were learned. Sync-back brings the general ones home to the template, and foundry update merges them into to your other repos. Start small: one feature, then review what the coach proposes.</aside>
 </section>
 </main>
 <div id="notes"></div>
