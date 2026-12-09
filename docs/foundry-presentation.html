@@ -553,6 +553,21 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="spacer"></div>
 <aside>Every tool reads the same markdown; only a short file per tool differs. Only Claude Code picks a model per role, and only it has run real jobs with this version, so treat a first job elsewhere as a test. Each run records its tool, so the coach can see whether problems cluster in one. Differences and setup are in docs/TOOLS.md.</aside>
 </section>
+<section id="cross-review">
+<div class="head">
+<p class="eyebrow">Two tools, one job</p>
+<h2>Build in one tool, review in another</h2>
+</div>
+<div class="codebox rise" style="--i:0">"reviewers": { "code": "antigravity" }   <span style="opacity:.6">in factory/config.json</span></div>
+<div class="cards cols-3">
+<div class="card rise" style="--i:1"><p class="tag">builder</p><h3>Builds where you started</h3><p class="small">Spec, build, the other reviews and approval stay in the tool you ran /factory in, for example Claude Code.</p></div>
+<div class="card rise" style="--i:2"><p class="tag">reviewer-code</p><h3>Reviews in the other tool</h3><p class="small">agy runs once in the job’s worktree, read-only: it reads the diff, runs your tests and prints a verdict. The usual review file is saved.</p></div>
+<div class="card rise" style="--i:3"><p class="tag">fallback</p><h3>If it fails, you are told</h3><p class="small">Not installed, timed out, no verdict, or it edited a file: the reviewer runs in the building tool instead, and the job records it.</p></div>
+</div>
+<div class="strip rise" style="--i:4"><p>A different vendor has different blind spots. The reviewed code goes to that vendor’s account, so it is off until you set it.</p></div>
+<div class="spacer"></div>
+<aside>Any reviewer can be sent to any supported tool by name, or review_tool sets one for all of them. Checked live with Claude Code building and Antigravity reviewing: it found both bugs in a deliberately broken change, and passed a correct one. The other tools as reviewers are built from their documentation and untried. Details are in docs/TOOLS.md.</aside>
+</section>
 <section id="use" class="alt">
 <div class="head">
 <p class="eyebrow">Run it</p>
@@ -600,7 +615,7 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="card rise" style="--i:0"><p class="num">1</p><h3>Check</h3><p class="small">Check for updates compares every project with GitHub. Each shows up to date, changes waiting or conflicts.</p></div>
 <div class="card rise" style="--i:1"><p class="num">2</p><h3>Review</h3><p class="small">See each file and the diff. Read those marked “changes gates or tools” with care.</p></div>
 <div class="card rise" style="--i:2"><p class="num">3</p><h3>Apply</h3><p class="small">For a conflict, choose Keep mine or Take the kit’s for the whole file. Tick that you have read the changes, then Apply update.</p></div>
-<div class="card rise" style="--i:3"><p class="num">4</p><h3>Commit</h3><p class="small">In the project, run git diff and commit factory/, .claude/ and .agents/. Start a new agent session.</p></div>
+<div class="card rise" style="--i:3"><p class="num">4</p><h3>Commit</h3><p class="small">In the project, run git diff and commit factory/, .claude/, .agents/ and .opencode/commands/. Start a new agent session.</p></div>
 </div>
 <div class="strip rise" style="--i:4"><p>An update changes what your agents are told to do. The page never commits or pushes, and never touches your application code.</p></div>
 <div class="spacer"></div>
@@ -625,6 +640,21 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 </div>
 <div class="spacer"></div>
 <aside>A small model rates each question and picks which model answers. Follow-up questions work. Clear starts again. The conversation lives only in the open page, so reloading clears it.</aside>
+</section>
+<section id="web-jobs" class="alt">
+<div class="head">
+<p class="eyebrow">Web interface · Jobs tab</p>
+<h2>Watch which tool is doing what</h2>
+</div>
+<div class="spacer"></div>
+<div class="cards cols-3">
+<div class="card rise" style="--i:0"><p class="num">1</p><h3>Now</h3><p class="small">Each role running right now, and the tool it is running in, with the time it started.</p></div>
+<div class="card rise" style="--i:1"><p class="num">2</p><h3>Reviewers</h3><p class="small">Each reviewer’s verdict and the tool that wrote it. A warning mark means it fell back because the other tool failed.</p></div>
+<div class="card rise" style="--i:2"><p class="num">3</p><h3>Timeline</h3><p class="small">Roles starting, ending, failing and falling back, newest first, with the reason for any failure.</p></div>
+</div>
+<div class="strip rise" style="--i:3"><p>It only reads the jobs’ files and refreshes every few seconds, so you can follow a job from your phone. The tab title counts the roles running.</p></div>
+<div class="spacer"></div>
+<aside>The orchestrator logs when each role starts and ends, and the cross-tool reviewer logs itself, so jobs that stay in one tool show up too. A job started before the update has no timeline.</aside>
 </section>
 <section id="web-phone" class="alt">
 <div class="head">
