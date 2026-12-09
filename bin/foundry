@@ -32,7 +32,7 @@ TOOL_DIRS = (".claude", ".agents", ".opencode")
 KIT_PATHS = ("factory", ".claude", ".agents", ".opencode/commands")
 LESSONS = "factory/lessons.md"  # the old single file, split into factory/lessons/
 SENSITIVE = (
-    "factory/playbook.md", "factory/roles/approver.md", "factory/roles/coach.md",
+    "factory/playbook.md", "factory/xreview.py", "factory/roles/approver.md", "factory/roles/coach.md",
     "factory/roles/auditor.md", "factory/answer-key/run.sh", "factory/runtimes/",
     ".claude/", ".agents/", ".opencode/",
 )
@@ -463,6 +463,53 @@ def project_status(path, source):
     row["changes"], row["conflicts"] = len(info["changes"]), len(info["conflicts"])
     state = "conflict" if row["conflicts"] else "behind" if row["changes"] else "current"
     return {**row, "state": state, "detail": ""}
+
+
+def text(value, size=300):
+    return value[:size] if isinstance(value, str) else ""
+
+
+def project_jobs(path, limit=12):
+    """The newest jobs of a project and who is doing what in each. Everything is
+    read from files in the project, so it is data: keep only the fields we know, as
+    short text."""
+    folder = Path(path) / "factory" / "jobs"
+    if not folder.is_dir():
+        return []
+    shown = []
+    for job in sorted((d for d in folder.iterdir() if d.is_dir()), reverse=True)[:limit]:
+        try:
+            state = json.loads(read(job / "job.json") or "{}")
+        except ValueError:
+            state = {}
+        if not isinstance(state, dict):
+            state = {}
+        events, doing = [], {}
+        for line in (read(job / "activity.jsonl") or b"").decode(errors="replace").splitlines()[-300:]:
+            try:
+                e = json.loads(line)
+                event = {k: text(e.get(k)) for k in ("ts", "role", "tool", "event", "note")}
+            except (ValueError, AttributeError):
+                continue
+            events.append(event)
+            if event["event"] == "start":
+                doing[event["role"]] = event
+            else:
+                doing.pop(event["role"], None)
+        finished = state.get("stage") in ("merged", "needs-human")
+        reviews = state.get("reviews") if isinstance(state.get("reviews"), dict) else {}
+        tools = state.get("reviewer_tools") if isinstance(state.get("reviewer_tools"), dict) else {}
+        fallbacks = state.get("review_fallbacks") if isinstance(state.get("review_fallbacks"), list) else []
+        shown.append({
+            "id": job.name, "feature": text(state.get("feature")), "runtime": text(state.get("runtime"), 40),
+            "stage": text(state.get("stage"), 40), "round": state.get("round") if isinstance(state.get("round"), int) else 0,
+            "reviews": {text(k, 20): text(v, 20) for k, v in reviews.items()},
+            "reviewer_tools": {text(k, 20): text(v, 40) for k, v in tools.items()},
+            "review_fallbacks": [text(x, 20) for x in fallbacks],
+            "doing": [] if finished else [{k: e[k] for k in ("role", "tool", "ts")} for e in doing.values()],
+            "events": events[-40:],
+        })
+    return shown
 
 
 def foundry_status():

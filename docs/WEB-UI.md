@@ -138,6 +138,23 @@ example: pick one that `tailscale serve status` doesn't already use.
 - **Never use `tailscale funnel`**, which would put the page on the public
   internet.
 
+## Jobs tab: who is doing what
+
+The **Jobs** tab lists each project's newest jobs and refreshes every few
+seconds, so you can watch a job from your phone:
+
+- the job's stage and round, and which tool built it,
+- **now**: each role currently running and the tool it is running in,
+- each reviewer's verdict and the tool that wrote it (a warning mark means it
+  fell back to the building tool because the other tool failed),
+- a timeline of roles starting, ending, failing and falling back.
+
+The tab title shows how many roles are running across all projects. It only
+reads files in `factory/jobs/`, nothing is run from it. The roles' lines come
+from `factory/activity.py`, which the factory's playbook has the orchestrator
+call. A job from an older install has no timeline until it is updated.
+How to send a reviewer to another tool: [TOOLS.md](TOOLS.md#review-in-a-different-tool).
+
 ## Safety
 
 The page can rewrite the instructions your agents follow. So it listens only on

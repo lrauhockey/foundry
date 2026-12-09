@@ -175,6 +175,45 @@ post /api/apply "{\"path\":\"$real\",\"source\":\"local\",\"digest\":\"$digest\"
 check "apply updates the project" 'grep -q -- "- more" "$app/factory/roles/reviewer-ux.md"'
 kill "$web_pid"; web_pid=""
 
+# --- reviewers from another tool ------------------------------------------
+xr="$tmp/xr"; mkdir -p "$xr/bin" "$xr/factory/jobs/001-x" && cp "$here/kit/factory/xreview.py" "$here/kit/factory/activity.py" "$xr/factory/"
+git -C "$xr" init -q -b main && echo a > "$xr/a.txt" && g "$xr" add -A && g "$xr" commit -qm base
+cat > "$xr/bin/agy" <<'FAKE'
+#!/bin/sh
+case "$FAKE" in
+  changes) printf 'thinking...\n\033[1mVERDICT: CHANGES\033[0m\n\n## Checks\nt: pass\n\n## Findings\n1. [new] a.txt:1 bad\n' ;;
+  pass)    printf 'VERDICT: PASS\n\n## Findings\nNone.\n' ;;
+  noverdict) echo "I looked and it seems fine" ;;
+  edits)   echo x >> a.txt; printf 'VERDICT: PASS\n' ;;
+  hang)    sleep 30 ;;
+esac
+FAKE
+chmod +x "$xr/bin/agy"
+xrun() { (cd "$xr" && FAKE="$1" PATH="$xr/bin:$PATH" python3 factory/xreview.py review antigravity reviewer-code --worktree "$xr" --job "$xr/factory/jobs/001-x" --round 1 2>"$tmp/xerr"); }
+out="$(xrun changes)"
+check "other-tool review returns the verdict" '[ "$out" = CHANGES ]'
+review="$xr/factory/jobs/001-x/round-1/review-code.md"
+check "review file starts with the verdict" '[ "$(head -1 "$review")" = "VERDICT: CHANGES" ]'
+check "review names the tool that wrote it" 'grep -q "Reviewed by: antigravity" "$review"'
+check "preamble and colour codes are dropped" '! grep -q "thinking" "$review" && ! grep -q "\[1m" "$review"'
+rm -rf "$xr/factory/jobs/001-x/round-1"
+xrun noverdict > /dev/null; code=$?
+check "no verdict fails with a reason" '[ "$code" = 2 ] && grep -q "gave no review" "$tmp/xerr" && [ ! -e "$review" ]'
+xrun edits > /dev/null; code=$?
+check "a reviewer that edits files is discarded" '[ "$code" = 2 ] && grep -q "changed the worktree" "$tmp/xerr" && [ ! -e "$review" ]'
+git -C "$xr" checkout -q -- a.txt
+(cd "$xr" && FAKE=hang FOUNDRY_XREVIEW_TIMEOUT=1 PATH="$xr/bin:$PATH" python3 factory/xreview.py review antigravity reviewer-code --worktree "$xr" --job "$xr/factory/jobs/001-x" --round 1 2>"$tmp/xerr" >/dev/null); code=$?
+check "a hung reviewer times out" '[ "$code" = 2 ] && grep -q "took longer" "$tmp/xerr"'
+(cd "$xr" && PATH="/usr/bin:/bin" /usr/bin/env python3 factory/xreview.py review antigravity reviewer-code --worktree "$xr" --job "$xr/factory/jobs/001-x" --round 1 2>"$tmp/xerr" >/dev/null); code=$?
+check "a missing tool fails with a reason" '[ "$code" = 2 ] && grep -q "not installed" "$tmp/xerr"'
+log="$xr/factory/jobs/001-x/activity.jsonl"
+check "activity log records start, end and failures" '[ "$(grep -c "\"event\": \"start\"" "$log")" = 5 ] && grep -q "\"event\": \"end\", \"note\": \"CHANGES\"" "$log" && grep -q "\"event\": \"fail\"" "$log"'
+python3 "$xr/factory/activity.py" "$xr/factory/jobs/001-x" builder claude-code start
+check "activity.py appends a line" 'tail -1 "$log" | grep -q "\"role\": \"builder\""'
+check "activity.py refuses a bad event" '! python3 "$xr/factory/activity.py" "$xr/factory/jobs/001-x" builder claude-code nope 2> /dev/null'
+check "playbook explains cross-tool review and fallback" 'grep -q "Reviewers from another tool" "$here/kit/factory/playbook.md" && grep -q "review_fallbacks" "$here/kit/factory/playbook.md"'
+check "config has review_tool and reviewers" 'grep -q "\"review_tool\": \"same\"" "$here/kit/factory/config.json" && grep -q "\"reviewers\"" "$here/kit/factory/config.json"'
+
 # --- answer key -----------------------------------------------------------
 cases="$repo/factory/answer-key/cases"
 mkdir -p "$repo/src" && echo "a { color: #333 }" > "$repo/src/a.css"

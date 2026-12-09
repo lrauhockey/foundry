@@ -45,3 +45,10 @@ again, re-reading `build.md` and the round's reviews first.
 - **Permissions**: the job's worktree is a folder beside the repo, and jobs
   commit with git. If your tool blocks either, ask the user. Never turn off a
   sandbox or approval setting yourself.
+
+## Reviewers from another tool
+
+A reviewer can run in a different tool than the builder (`review_tool` and
+`reviewers` in `factory/config.json`). `factory/xreview.py` starts that tool's
+one-shot CLI. Every tool you can use as the other side needs its CLI on `PATH`
+and a sign-in done once by hand. The playbook says what to do when it fails.

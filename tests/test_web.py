@@ -299,6 +299,57 @@ class WebTest(unittest.TestCase):
             self.assertLessEqual(box["x"] + box["width"], 390, name)
         self.shot("phone")
 
+    # --- jobs: which tool is doing what ------------------------------------------
+
+    def make_job(self, name, state, events):
+        folder = self.app / "factory" / "jobs" / name
+        folder.mkdir(parents=True)
+        (folder / "job.json").write_text(json.dumps(state))
+        (folder / "activity.jsonl").write_text(
+            "".join(json.dumps({"ts": f"2026-12-09T10:0{i}:00Z", "role": r, "tool": t, "event": e, "note": n}) + "\n"
+                    for i, (r, t, e, n) in enumerate(events)))
+
+    def test_jobs_tab_shows_which_tool_is_doing_what(self):
+        self.make_job("002-footer", {
+            "feature": "Add a footer", "runtime": "claude-code", "stage": "review", "round": 1,
+            "reviews": {"security": "PASS", "code": "pending"},
+            "reviewer_tools": {"security": "claude-code", "code": "antigravity"}, "review_fallbacks": []},
+            [("builder", "claude-code", "start", ""), ("builder", "claude-code", "end", "READY"),
+             ("reviewer-security", "claude-code", "start", ""), ("reviewer-security", "claude-code", "end", "PASS"),
+             ("reviewer-code", "antigravity", "start", "round 1, from another tool")])
+        self.make_job("001-header", {
+            "feature": "<img src=x onerror=alert(1)>", "runtime": "claude-code", "stage": "merged", "round": 1,
+            "reviews": {"code": "PASS"}, "reviewer_tools": {"code": "claude-code"}, "review_fallbacks": ["code"]},
+            [("reviewer-code", "antigravity", "start", ""), ("reviewer-code", "antigravity", "fail", "agy is not installed"),
+             ("reviewer-code", "claude-code", "fallback", "agy is not installed")])
+        self.open_page()
+        self.add_project()
+        self.page.click("#tabJobs")
+        jobs = self.page.locator("#jobs")
+        running = jobs.locator(".job", has_text="002-footer")
+        expect(running.locator(".doing")).to_contain_text("reviewer-code")
+        expect(running.locator(".doing")).to_contain_text("in antigravity")
+        expect(running).to_contain_text("code: pending · antigravity")
+        expect(running).to_contain_text("security: PASS · claude-code")
+        expect(self.page.locator("#tabJobs")).to_have_text("Jobs (1 running)")
+        done = jobs.locator(".job", has_text="001-header")
+        expect(done.locator(".doing")).to_have_count(0)
+        expect(done).to_contain_text("(fell back)")
+        expect(done).to_contain_text("fail")
+        expect(done).to_contain_text("agy is not installed")
+        expect(jobs).to_contain_text("<img src=x onerror=alert(1)>")  # shown as text
+        self.assertEqual(jobs.locator("img").count(), 0)
+        self.shot("jobs")
+
+    def test_jobs_tab_follows_a_job_without_reloading(self):
+        self.open_page()
+        self.add_project()
+        self.page.click("#tabJobs")
+        expect(self.page.locator("#jobs")).to_contain_text("No jobs yet")
+        self.make_job("003-new", {"stage": "build", "runtime": "codex"}, [("builder", "codex", "start", "")])
+        expect(self.page.locator("#jobs")).to_contain_text("003-new", timeout=10000)
+        expect(self.page.locator("#jobs .doing")).to_contain_text("in codex")
+
     # --- reaching it ---------------------------------------------------------
 
     def status(self, **headers):

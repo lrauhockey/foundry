@@ -68,13 +68,89 @@ with git. A sandboxed tool may block both:
 
 The factory asks you; it never switches a sandbox off.
 
+## Review in a different tool
+
+One tool can build while another reviews. The reviewers' independence is the
+point: a model from a different vendor has different blind spots, so a bug the
+builder's tool talked itself past is more likely to be caught.
+
+Set it in `factory/config.json`:
+
+```json
+"review_tool": "same",
+"reviewers": { "code": "antigravity" }
+```
+
+| Key | Meaning |
+| --- | --- |
+| `review_tool` | The tool for every reviewer. `same` (default) is the tool running the job |
+| `reviewers` | Per reviewer, by short name (`security`, `ux`, `ui`, `code`, or one the factory added). Wins over `review_tool` |
+
+Tool names are the same as for `runtime`. A reviewer not listed runs in the
+building tool. The commonest setup is the one above: build in Claude Code, have
+Antigravity review the code.
+
+**How it works.** For such a reviewer the orchestrator runs
+`factory/xreview.py`, which starts the other tool's one-shot command in the job's
+worktree, gives it the reviewer's role file, and saves what it prints as the
+usual `round-N/review-code.md` with a `Reviewed by:` line added. The rest of
+the job doesn't change: `CHANGES` still sends it back to the builder.
+
+**Read-only.** A reviewer must not edit the code. Each tool is started with its
+own read-only settings (Antigravity: plan mode, with commands allowed so it can
+run your tests; Claude Code: no edit tools), and afterwards the worktree is
+checked. A review from a tool that changed anything is thrown away.
+
+**If it fails**, the factory does not skip or pass the review. It runs that
+reviewer in the building tool instead, says so in one line, and records it:
+`review_fallbacks` in `job.json`, a `fallback` line in the job's activity log,
+and a warning mark on the Jobs tab. Failures include: the CLI isn't
+installed, isn't signed in, takes longer than 15 minutes
+(`FOUNDRY_XREVIEW_TIMEOUT` seconds to change it), gives no verdict, or changes the
+worktree.
+
+**What you need.** The other tool's command-line program on your `PATH` and
+signed in once by hand:
+
+| Tool | Command used | Checked |
+| --- | --- | --- |
+| Antigravity | `agy -p … --mode plan` | Yes, December 2026 (agy 1.5.27) |
+| Claude Code | `claude -p … --allowedTools … --disallowedTools Edit,Write` | Command line from its help; not run as a reviewer |
+| Codex | `codex exec -s workspace-write` | Not tried |
+| Grok Build | `grok -p` | Not tried |
+| Copilot CLI | `copilot -p --allow-tool=…` | Not tried |
+| OpenCode | `opencode run` | Not tried |
+
+Run `/factory tools` to see which are installed on this machine. If a tool's
+command changes, edit its line in `factory/xreview.py`.
+
+**Things to know.**
+
+- The reviewer reads your diff and files, so with a second tool that code goes
+  to a second vendor, on a second account and bill. That's why it is off by
+  default.
+- The reviewer runs your tests and the answer key in the worktree.
+- Only reviewers can run elsewhere. The builder, spec writer, approver and
+  coach run in the tool you started the job in.
+- Antigravity's headless mode is new. If it stops answering in a script, the
+  fallback keeps the job moving; check `agy -p "say OK"` in a terminal.
+
+### Watching it
+
+The web page has a **Jobs** tab: for each project, each job's stage, which tool
+built it, which tool is running which role right now, each reviewer's verdict
+and tool, fallbacks, and a timeline. It reads
+`factory/jobs/<job>/activity.jsonl`, which the orchestrator and `xreview.py`
+append to, so it also works for jobs that run in one tool. See
+[WEB-UI.md](WEB-UI.md).
+
 ## What has been tried
 
 | Tool | Status, December 2026 |
 | --- | --- |
 | Claude Code | Used for real jobs. This tool detection was checked with `/factory improve` |
 | OpenCode 1.1.26 | The skills and commands load. No job run yet |
-| Antigravity | Ran roles in turn before. Subagent support is new and untried |
+| Antigravity | Ran roles in turn before. Subagent support is new and untried. As a reviewer from another tool (`agy -p`): tried, see above |
 | Codex, Copilot, Grok Build | Built from their documentation. **Not tried** |
 
 Treat a first job in an untried tool as a test: pick something small and watch

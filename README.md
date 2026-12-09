@@ -31,7 +31,8 @@ generator / verifier / coach method from
 | OpenCode | `/factory …` | `/assess` | Commands load; no job yet |
 
 The factory detects which tool it is in, or you can set `runtime` in
-[the config](#settings). Setup, differences and what has been tried are in
+[the config](#settings). You can also **build in one tool and review in another**
+([below](#build-in-one-tool-review-in-another)). Setup, differences and what has been tried are in
 [docs/TOOLS.md](docs/TOOLS.md). The examples below use `/`; in Codex, type `$`.
 
 ## How a job runs
@@ -47,6 +48,22 @@ The factory detects which tool it is in, or you can set `runtime` in
 
 A job ends `merged` or `needs-human`. For the second, use `/factory approve` or
 `/factory rework`.
+
+## Build in one tool, review in another
+
+A reviewer from a different vendor has different blind spots than the tool that
+built the code. Set it per reviewer in `factory/config.json`:
+
+```json
+"reviewers": { "code": "antigravity" }
+```
+
+Now `/factory` run in Claude Code builds the feature and Antigravity's CLI
+(`agy`) reviews the code, in the job's worktree and read-only. If the other tool
+isn't installed or fails, that reviewer runs in the building tool instead and
+the factory tells you. Watch it on the web page's **Jobs** tab. Details,
+requirements and what has been tested: [docs/TOOLS.md](docs/TOOLS.md#review-in-a-different-tool).
+The code under review goes to the second tool's vendor, so it is off by default.
 
 ## How it improves itself
 
@@ -187,6 +204,7 @@ bin/foundry web                 # then open http://127.0.0.1:5190
 | Tab | Does |
 | --- | --- |
 | **Projects** | Every project on your list: factory version, assess score, rules on trial and waiting updates. Review a diff, settle conflicts and apply it |
+| **Jobs** | Which tool is doing what in each job right now, each reviewer's verdict and tool, and a timeline. Updates every few seconds |
 | **Chat** | Answers questions about your projects' changes and improvements, picking a Claude model to suit each one. It only reads |
 
 It runs on your machine, and on your phone through Tailscale. The Chat tab needs
@@ -249,6 +267,8 @@ update, keeping your own rules.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `runtime` | `auto` | Which coding tool is running; [detected](docs/TOOLS.md) unless you set it |
+| `review_tool` | `same` | The tool every reviewer runs in; `same` is the tool running the job |
+| `reviewers` | none | Per-reviewer tool, such as `{"code": "antigravity"}`; see [above](#build-in-one-tool-review-in-another) |
 | `base_branch` | `main` | Where jobs start from and merge into |
 | `improvement_level` | `2` | Who applies the factory's changes to itself (see above) |
 | `max_resumes` | `2` | Extra build rounds a run gets after the first review |
@@ -271,6 +291,7 @@ In any [supported tool](#supported-tools), from the repo root:
 /factory improve                                list proposals and recent results
 /factory improve approve|reject|revert <id>
 /factory improve note "reviewers must check dark mode"
+/factory tools                                  which tool CLIs are installed; who reviews what
 ```
 
 Before building, a job pauses if the spec needs something only you can decide: a
@@ -314,7 +335,7 @@ docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md, docs/WEB-UI.md, docs/TOOLS.md
 kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
-             skills/  audits/  runtimes/
+             skills/  audits/  runtimes/  xreview.py  activity.py
              backlog.md  dashboard.html  assess.md
   .claude/   skills/{factory,assess}/SKILL.md  agents/*.md
   .agents/   skills/{factory,assess}/SKILL.md

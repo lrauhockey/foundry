@@ -95,6 +95,9 @@ def serve(foundry, port):
         data["projects"] = [foundry.project_status(p, current) for p in foundry.projects()]
         return data
 
+    def jobs(query):
+        return [{"path": p, "name": Path(p).name, "jobs": foundry.project_jobs(p)} for p in foundry.projects()]
+
     def preview(body):
         repo = listed(body["path"])
         info = foundry.preview(repo, source(body), body.get("keep", []), body.get("take", []))
@@ -175,6 +178,8 @@ def serve(foundry, port):
                           "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
                 return self.send(200, "text/html; charset=utf-8", page.encode(),
                                  [("Content-Security-Policy", policy)])
+            if url.path == "/api/jobs":
+                return self.api(jobs, {}, nullcontext())
             if url.path == "/api/state":
                 query = {k: v[0] for k, v in parse_qs(url.query).items()}
                 return self.api(state, query)

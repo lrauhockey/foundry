@@ -76,6 +76,11 @@
   .answer { white-space: pre-wrap; }
   .turn .mono { font-size: 12px; }
   .problem { color: var(--color-danger-base); }
+  .job { border-top: 1px solid var(--border-subtle); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .job:first-of-type { border-top: 0; padding-top: 0; }
+  .doing { background: var(--color-info-bg); border-radius: 4px; padding: 6px 10px; }
+  .timeline { font-family: var(--mono); font-size: 12px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 2px; }
+  .timeline .fail, .timeline .fallback { color: var(--color-warning-base); }
   textarea { font: inherit; border: 0; border-radius: 4px; padding: 8px 12px; resize: vertical;
     background: var(--surface-overlay); color: var(--text-primary); }
   /* On a phone each project is a block, so its status and buttons stay on screen. */
@@ -107,6 +112,7 @@
   <div id="message" role="status"></div>
   <div role="tablist">
     <button role="tab" id="tabProjects" aria-controls="panelProjects" aria-selected="true">Projects</button>
+    <button role="tab" id="tabJobs" aria-controls="panelJobs" aria-selected="false">Jobs</button>
     <button role="tab" id="tabChat" aria-controls="panelChat" aria-selected="false">Chat</button>
   </div>
 
@@ -139,6 +145,14 @@
       <button id="apply" class="primary" disabled>Apply update</button>
     </div>
   </section>
+  </div>
+
+  <div role="tabpanel" id="panelJobs" aria-labelledby="tabJobs" hidden>
+  <section class="card">
+    <div class="row"><h2>Jobs</h2><span class="quiet" id="jobsAge"></span><span class="grow"></span></div>
+    <p class="quiet">Which tool is doing what in each project's jobs. Reads the jobs' files; refreshes every few seconds.</p>
+  </section>
+  <div id="jobs"></div>
   </div>
 
   <div role="tabpanel" id="panelChat" aria-labelledby="tabChat" hidden>
@@ -332,15 +346,77 @@ $("path").onkeydown = e => { if (e.key === "Enter") $("add").click(); };
 
 // --- tabs and chat ---------------------------------------------------------
 
+let tab = "Projects", jobsTimer = null;
 function showTab(name) {
-  for (const tab of ["Projects", "Chat"]) {
-    $("tab" + tab).setAttribute("aria-selected", String(tab === name));
-    $("panel" + tab).hidden = tab !== name;
+  tab = name;
+  for (const t of ["Projects", "Jobs", "Chat"]) {
+    $("tab" + t).setAttribute("aria-selected", String(t === name));
+    $("panel" + t).hidden = t !== name;
   }
+  clearInterval(jobsTimer);
+  if (name === "Jobs") { loadJobs(); jobsTimer = setInterval(loadJobs, 4000); }
   if (name === "Chat") $("question").focus();
 }
+$("tabJobs").onclick = () => showTab("Jobs");
 $("tabProjects").onclick = () => showTab("Projects");
 $("tabChat").onclick = () => showTab("Chat");
+
+// --- jobs: which tool is doing what ----------------------------------------
+
+const STAGE = { merged: "good", "needs-human": "warn", questions: "warn" };
+const VERDICT = { PASS: "good", CHANGES: "warn", pending: "info" };
+const clock = ts => (ts || "").slice(11, 19);
+
+function showJob(job) {
+  const box = el("div", null, "job");
+  const head = el("div", null, "row");
+  head.append(el("strong", job.id), el("span", job.stage || "unknown", "pill " + (STAGE[job.stage] || "info")));
+  if (job.round) head.append(el("span", `round ${job.round}`, "quiet"));
+  if (job.runtime) head.append(el("span", "built in " + job.runtime, "pill info"));
+  box.append(head);
+  if (job.feature) box.append(el("p", job.feature, "quiet"));
+  for (const d of job.doing) {
+    const row = el("div", null, "doing row");
+    row.append(el("span", "now", "pill info"), el("span", d.role, "mono"), el("span", "in " + d.tool, "mono"), el("span", "since " + clock(d.ts), "quiet"));
+    box.append(row);
+  }
+  const reviews = Object.keys(job.reviews);
+  if (reviews.length) {
+    const row = el("div", null, "row");
+    for (const name of reviews) {
+      const tool = job.reviewer_tools[name];
+      const fell = job.review_fallbacks.includes(name);
+      row.append(el("span", `${name}: ${job.reviews[name]}${tool ? " · " + tool : ""}${fell ? " (fell back)" : ""}`,
+        "pill " + (fell ? "warn" : VERDICT[job.reviews[name]] || "info")));
+    }
+    box.append(row);
+  }
+  const line = el("div", null, "timeline");
+  for (const e of job.events.slice(-12).reverse()) {
+    line.append(el("div", `${clock(e.ts)}  ${e.event.padEnd(8)} ${e.role}  ${e.tool}${e.note ? "  " + e.note : ""}`, e.event));
+  }
+  if (job.events.length) box.append(line);
+  return box;
+}
+
+async function loadJobs() {
+  try {
+    const data = await call("/api/jobs");
+    $("jobs").replaceChildren(...data.map(p => {
+      const card = el("section", null, "card");
+      card.append(el("h2", p.name));
+      if (!p.jobs.length) card.append(el("p", "No jobs yet.", "quiet"));
+      card.append(...p.jobs.map(showJob));
+      return card;
+    }));
+    if (!data.length) $("jobs").replaceChildren(el("p", "No projects yet. Add one on the Projects tab.", "quiet"));
+    const running = data.reduce((n, p) => n + p.jobs.reduce((m, j) => m + j.doing.length, 0), 0);
+    $("tabJobs").textContent = running ? `Jobs (${running} running)` : "Jobs";
+    $("jobsAge").textContent = "updated " + new Date().toLocaleTimeString();
+  } catch (error) {
+    $("jobsAge").textContent = error.message === "Failed to fetch" ? "server not running" : error.message;
+  }
+}
 
 let turns = [];        // answered questions: {role, content}
 let asking = null;     // the answer in progress: {id, stopped}
@@ -431,6 +507,7 @@ $("clear").onclick = () => {
 };
 
 run(() => load(true));
+loadJobs();
 </script>
 </body>
 </html>

@@ -47,7 +47,8 @@ round 1 the builder can be resumed at most that many times, so a run has at
 most `max_resumes + 1` review rounds. `port_base` (default 5100) sets the
 ports. `improvement_level` (1, 2 or 3) sets what happens after the coach runs.
 `audit_every` (default 5, 0 turns it off) is how many runs pass between audits
-of the factory itself.
+of the factory itself. `review_tool` (default `same`) and `reviewers` (default
+none) pick the tool each reviewer runs in; see **Reviewers from another tool**.
 
 Every role reads `AGENTS.md` (or `CLAUDE.md`) for the repo's setup, dev
 server, validation commands and conventions. Nothing repo-specific lives in
@@ -70,6 +71,51 @@ The factory can grow. At the start of a job, and again after a resume, look for:
   Append ` Skills (read and follow): factory/skills/<file>.md.` (paths in
   `<repo>`) to every prompt you give a role it names.
 
+## Reviewers from another tool
+
+A reviewer only reads the worktree and writes one review file, so it can run in
+a different coding tool than the one building. `review_tool` is the tool for
+every reviewer (`same` means this session's own tool); `reviewers` overrides it
+per reviewer by short name, for example `{"code": "antigravity"}`. A reviewer
+not mentioned runs in your own tool.
+
+For a reviewer set to another tool, instead of running the role yourself, run:
+
+```bash
+python3 factory/xreview.py review <tool> reviewer-<name> --worktree <worktree> \
+  --job <repo>/factory/jobs/<job-id> --round N --base <base> [--port <port>]
+```
+
+(run from `<repo>`; add `--extra "<skills sentence>"` if the role names skills).
+It starts that tool's CLI in the worktree, saves its review as the usual
+`round-N/review-<name>.md` and prints the verdict. Run these alongside the
+other reviewers, then treat the file exactly like any other.
+
+**If it exits non-zero** (not installed, not signed in, timed out, no verdict,
+or it changed the worktree), do not skip the review and do not pass it. Run that
+reviewer yourself, in your own tool, as usual, then:
+
+- append the reviewer's short name to `review_fallbacks` in `job.json`,
+- log it: `python3 factory/activity.py <job folder> reviewer-<name> <your tool> fallback "<reason>"`,
+- tell the user, in one line, which reviewer fell back and why.
+
+The reviewing tool for each reviewer is recorded in `reviewer_tools` in
+`job.json` (a fallback records your own tool).
+
+## Activity log
+
+So the web page can show who is doing what, log every role you run. Right
+before starting a role and right after it finishes, from `<repo>`:
+
+```bash
+python3 factory/activity.py <job folder> <role> <your runtime> start
+python3 factory/activity.py <job folder> <role> <your runtime> end "<verdict or one word>"
+```
+
+For reviewers use `end PASS` or `end CHANGES`. If you stop a role for
+a failure, log `fail "<reason>"`. Don't log a reviewer you send to another tool: `xreview.py` logs it itself. A logging
+command that fails must never stop the job.
+
 ## Parallel jobs
 
 Every job runs in its own git worktree on its own branch, so several jobs can
@@ -91,7 +137,8 @@ session) and `<name>` is its folder name. `factory/jobs/` is gitignored runtime
 state that never lands in a commit. Everything else in `factory/` is tracked.
 
 ```
-<repo>/factory/config.json                    runtime, improvement_level, max_resumes, port_base
+<repo>/factory/config.json                    runtime, improvement_level, max_resumes, port_base, review_tool, reviewers
+<repo>/factory/xreview.py, activity.py        run a reviewer in another tool; the activity log
 <repo>/factory/runtimes/<tool>.md             how each tool runs the roles
 <repo>/factory/backlog.md                     queue for /factory next
 <repo>/factory/stories/<id>-<slug>.md         user stories the backlog points to
@@ -105,6 +152,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 <repo>/factory/skills/*.md                    added skills
 <repo>/factory/audits/<NNN>.md                audits of the factory (auditor writes)
 <repo>/factory/jobs/<job-id>/job.json         the job's state (you write it)
+<repo>/factory/jobs/<job-id>/activity.jsonl   who did what, when (activity.py appends)
 <repo>/factory/jobs/<job-id>/spec.md
 <repo>/factory/jobs/<job-id>/answers-<k>.md  written by you, from /factory answer
 <repo>/factory/jobs/<job-id>/build.md
@@ -120,6 +168,8 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 ```json
 { "id": "003-rate-limiting", "feature": "Rate limit the signup form",
   "runtime": "claude-code",
+  "reviewer_tools": { "security": "claude-code", "code": "antigravity" },
+  "review_fallbacks": [],
   "branch": "factory/003-rate-limiting",
   "worktree": "/Users/you/code/my-app-factory/003-rate-limiting",
   "stage": "review", "round": 2, "resumes": 1, "reworks": 0, "questions": 0,
@@ -128,6 +178,10 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 ```
 
 - `runtime` is the tool running this session, as the `factory` skill names it.
+- `reviewer_tools` is the tool each reviewer ran in this job (your own tool
+  unless `review_tool` or `reviewers` says otherwise, or it fell back).
+  `review_fallbacks` lists reviewers that fell back. Omit both when everything
+  ran in your own tool.
 - `stage` is one of `spec`, `questions`, `build`, `review`, `approve`,
   `merged`, `needs-human`. Worktree setup counts as `spec`.
 - `questions` is how many questions the spec has asked the user so far.
@@ -196,7 +250,8 @@ Read the first line of `build.md`.
 1. Set `stage: "review"`, `round: N` and every review to `pending`, extra reviewers included. Create
    `factory/jobs/<job-id>/round-<N>/`.
 2. Run all the reviewers, each with the prompt `<paths> Review round N.`, plus
-   its port for `reviewer-ux` and `reviewer-ui`.
+   its port for `reviewer-ux` and `reviewer-ui`. A reviewer assigned to another
+   tool runs through `xreview.py`, as **Reviewers from another tool** says.
 3. **WAIT FOR ALL.** Each time a reviewer finishes, read the first line of its
    file (`VERDICT: PASS` or `VERDICT: CHANGES`), write that verdict to
    `job.json` straight away and add 1 to its `changes` count on CHANGES. The
@@ -257,11 +312,13 @@ Every run ends here, merged or not. This is where the factory learns.
 1. **Metrics.** Append one line to `factory/metrics.jsonl` (create it if
    missing):
    ```json
-   {"job":"003-rate-limiting","date":"2026-11-26","runtime":"claude-code","ended":"merged","rounds":2,"resumes":1,"reworks":0,"changes":{"security":1,"ux":0,"ui":0,"code":0},"questions":0,"escalated":false,"blocked":false,"applied":["002-ui-tokens"]}
+   {"job":"003-rate-limiting","date":"2026-11-26","runtime":"claude-code","ended":"merged","rounds":2,"resumes":1,"reworks":0,"changes":{"security":1,"ux":0,"ui":0,"code":0},"questions":0,"escalated":false,"blocked":false,"applied":["002-ui-tokens"],"reviewer_tools":{"code":"antigravity"},"review_fallbacks":[]}
    ```
    `ended` is the final `stage`. `escalated` is true when `decision.md` starts
    with `ESCALATE`; `blocked` when `build.md` starts with `STATUS: BLOCKED`.
    `applied` lists every improvement whose `status:` is `applied` right now.
+   `reviewer_tools` and `review_fallbacks` are copied from `job.json` (leave
+   them out when empty).
 2. **Coach.** Run `coach` with the prompt
    `Job folder: <repo>/factory/jobs/<job-id>/. Main checkout: <repo>. Base: <base>.`
    When it finishes, read `coach.md`, and add the case ids under its
@@ -294,6 +351,14 @@ Run `auditor` with the prompt `Main checkout: <repo>.` When it finishes, check i
 wrote a new file in `factory/audits/`, append
 `{"event":"audit","date":"2026-11-26","job":"<newest job id>"}` to
 `metrics.jsonl`, and tell the user its open weaknesses and proposals.
+
+## /factory tools
+
+Run `python3 factory/xreview.py tools` and show the user its output: which
+coding-tool CLIs are installed here. With `--probe` it also asks each to answer
+`OK` (slow, uses each account). Then say which tool each reviewer will use
+under the current `review_tool` and `reviewers`, and how to change it in
+`factory/config.json`. Change nothing yourself.
 
 ## /factory audit
 

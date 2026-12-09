@@ -4,5 +4,7 @@
   "improvement_level": 2,
   "max_resumes": 2,
   "port_base": 5100,
+  "review_tool": "same",
+  "reviewers": {},
   "runtime": "auto"
 }
