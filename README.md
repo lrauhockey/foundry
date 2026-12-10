@@ -52,18 +52,36 @@ A job ends `merged` or `needs-human`. For the second, use `/factory approve` or
 ## Build in one tool, review in another
 
 A reviewer from a different vendor has different blind spots than the tool that
-built the code. Set it per reviewer in `factory/config.json`:
+built the code. Say Claude Code builds and Antigravity reviews the code:
 
-```json
-"reviewers": { "code": "antigravity" }
-```
+1. **Install the second tool** and sign in to it once by hand (run `agy`, log in,
+   quit). It needs its own account.
+2. **Check it is found.** In the repo, run `/factory tools`. It lists the tool
+   programs on your `PATH` and which review pairs would work.
+3. **Choose who reviews what** in `factory/config.json` (in the repo the factory
+   is installed in):
 
-Now `/factory` run in Claude Code builds the feature and Antigravity's CLI
-(`agy`) reviews the code, in the job's worktree and read-only. If the other tool
-isn't installed or fails, that reviewer runs in the building tool instead and
-the factory tells you. Watch it on the web page's **Jobs** tab. Details,
-requirements and what has been tested: [docs/TOOLS.md](docs/TOOLS.md#review-in-a-different-tool).
+   ```json
+   "reviewers": { "code": "antigravity" }
+   ```
+
+   `code` is the reviewer's short name; the others are `security`, `ux` and `ui`.
+   To send all of them, use `"review_tool": "antigravity"` instead.
+4. **Run `/factory` as usual**, in the building tool. When the code review
+   comes, the factory runs `agy` in the job's worktree, read-only, and saves its
+   answer as the normal review file with a `Reviewed by:` line.
+5. **Watch it.** The web page's **Jobs** tab shows which tool built, which
+   reviewed, each verdict, and a warning mark if a review fell back.
+
+**Which model reviews?** The factory does not pick one. The second tool uses
+whatever model it is set to, so change it in that tool's own settings (for
+`agy`, its model setting or login). The building tool's model is chosen the
+usual way. If the other tool isn't installed or fails, that reviewer runs in
+the building tool instead and the factory tells you; it never skips a review.
+
 The code under review goes to the second tool's vendor, so it is off by default.
+More detail, requirements and what has been tested:
+[docs/TOOLS.md](docs/TOOLS.md#review-in-a-different-tool).
 
 ## How it improves itself
 
