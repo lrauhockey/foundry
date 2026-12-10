@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Run one reviewer in a different coding tool than the one that built the job.
 
-    python3 factory/xreview.py review <tool> <role> --worktree W --job J --round N --base B
-                               [--port P] [--extra "text"]
+    python3 factory/xreview.py review <tool[:model]> <role> --worktree W --job J --round N --base B
+                               [--name N] [--port P] [--extra "text"]
     python3 factory/xreview.py tools [--probe]
+    python3 factory/xreview.py models [<tool>]
+
+<tool[:model]> is a tool id, optionally with the model to use, such as
+`antigravity:gemini-4-neon-high`. Without a model the tool uses its own default.
+`--name` adds a suffix to the file (`review-code-<name>.md`), so several
+tools can review the same role in one round (a review panel).
 
 `review` starts <tool> in one-shot mode inside the job's worktree, gives it the
 reviewer's role file, and saves what it prints as `<job>/round-N/review-<role>.md`.
@@ -34,31 +40,46 @@ TIMEOUT = int(os.environ.get("FOUNDRY_XREVIEW_TIMEOUT", "900"))
 VERDICT = re.compile(r"^VERDICT: (PASS|CHANGES)\s*$", re.M)
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 
+def split_spec(spec):
+    """'antigravity:gemini-4-neon-high' -> ('antigravity', 'gemini-4-neon-high'); 'codex' -> ('codex', '')."""
+    tool, _, model = spec.partition(":")
+    return tool, model
+
+
 # runtime id -> (program, how it is told to stay read-only). `repo` is the main
-# checkout, where the job folder and the factory's lessons live.
-def command(tool, prompt, worktree, repo, seconds):
+# checkout, where the job folder and the factory's lessons live. `model` is
+# passed with the tool's own flag; a tool with no known flag refuses a model
+# rather than quietly ignoring it.
+def command(tool, prompt, worktree, repo, seconds, model=""):
+    if model and tool not in MODEL_FLAGS:
+        raise Failed(f"don't know how to choose a model for '{tool}'")
+    flag = [MODEL_FLAGS[tool], model] if model else []
     if tool == "claude-code":
         return ["claude", "-p", prompt, "--add-dir", repo,
                 "--allowedTools", "Read,Grep,Glob,Bash",
-                "--disallowedTools", "Edit,Write,NotebookEdit"]
+                "--disallowedTools", "Edit,Write,NotebookEdit", *flag]
     if tool == "antigravity":
         # Plan mode refuses file writes; commands need an allow rule in headless mode.
         return ["agy", "-p", prompt, "--mode", "plan", "--add-dir", repo,
                 "--settings", '{"permissions":{"allow":["command(*)"]}}',
-                "--print-timeout", f"{seconds}s"]
+                "--print-timeout", f"{seconds}s", *flag]
     if tool == "codex":  # untried
-        return ["codex", "exec", "-C", worktree, "-s", "workspace-write", "--skip-git-repo-check", prompt]
+        return ["codex", "exec", "-C", worktree, "-s", "workspace-write", "--skip-git-repo-check", *flag, prompt]
     if tool == "grok":  # untried
         return ["grok", "--no-auto-update", "-p", prompt]
     if tool == "copilot":  # untried
         return ["copilot", "-p", prompt, "--add-dir", repo, "--allow-tool=shell", "--allow-tool=read"]
     if tool == "opencode":  # untried
-        return ["opencode", "run", prompt]
+        return ["opencode", "run", *flag, prompt]
     raise Failed(f"don't know how to start '{tool}' as a reviewer")
 
 
 PROGRAMS = {"claude-code": "claude", "antigravity": "agy", "codex": "codex",
             "grok": "grok", "copilot": "copilot", "opencode": "opencode"}
+
+# The flag each tool takes for a model, from its --help. Grok and Copilot have
+# none we have checked.
+MODEL_FLAGS = {"claude-code": "--model", "antigravity": "--model", "codex": "-m", "opencode": "-m"}
 
 
 class Failed(Exception):
@@ -70,8 +91,14 @@ def git(worktree, *args):
     return out.stdout
 
 
+# Running the repo's tests leaves these behind; they aren't an edit to the code.
+CACHES = ("__pycache__/", ".pytest_cache/")
+
+
 def snapshot(worktree):
-    return git(worktree, "rev-parse", "HEAD"), git(worktree, "status", "--porcelain")
+    status = [line for line in git(worktree, "status", "--porcelain").splitlines()
+              if not any(c in line for c in CACHES)]
+    return git(worktree, "rev-parse", "HEAD"), status
 
 
 def prompt_for(args):
@@ -88,7 +115,8 @@ def prompt_for(args):
 
 
 def review(args):
-    tool, role, job = args.tool, args.role, Path(args.job)
+    tool, model = split_spec(args.tool)
+    role, job = args.role, Path(args.job)
     program = PROGRAMS.get(tool)
     if not program:
         raise Failed(f"unknown tool '{tool}'")
@@ -97,7 +125,7 @@ def review(args):
     args.branch = args.branch or git(args.worktree, "rev-parse", "--abbrev-ref", "HEAD").strip()
     repo = str(job.resolve().parents[2])
     before = snapshot(args.worktree)
-    argv = command(tool, prompt_for(args), args.worktree, repo, TIMEOUT)
+    argv = command(tool, prompt_for(args), args.worktree, repo, TIMEOUT, model)
     try:
         done = subprocess.run(argv, cwd=args.worktree, capture_output=True, text=True,
                               timeout=TIMEOUT + 5, stdin=subprocess.DEVNULL)
@@ -112,11 +140,35 @@ def review(args):
         raise Failed(f"{program} gave no review (exit {done.returncode}): {why[0][:300] if why else 'no output'}")
     body = text[found.start():].rstrip() + "\n"
     first, _, rest = body.partition("\n")
-    body = f"{first}\n\nReviewed by: {tool} (not the tool that built this job)\n{rest}"
-    out = job / f"round-{args.round}" / f"review-{role.removeprefix('reviewer-')}.md"
+    used = f"{tool}, model {model}" if model else tool
+    body = f"{first}\n\nReviewed by: {used} (not the tool that built this job)\n{rest}"
+    suffix = f"-{args.name}" if args.name else ""
+    out = job / f"round-{args.round}" / f"review-{role.removeprefix('reviewer-')}{suffix}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(body)
     return found.group(1)
+
+
+def models(tool):
+    """Say what models a tool offers. Only Antigravity can list them; for the rest, name one the tool accepts."""
+    if tool not in ("", *PROGRAMS):
+        print(f"xreview: unknown tool '{tool}'", file=sys.stderr)
+        return 2
+    for name in ([tool] if tool else PROGRAMS):
+        program = PROGRAMS[name]
+        flag = MODEL_FLAGS.get(name)
+        if not shutil.which(program):
+            print(f"{name:12} not installed")
+        elif name == "antigravity":
+            out = subprocess.run([program, "models"], capture_output=True, text=True, timeout=60,
+                                 stdin=subprocess.DEVNULL)
+            print(f"{name:12} models, from `agy models`:")
+            print("\n".join("             " + line for line in (out.stdout or out.stderr).strip().splitlines()))
+        elif flag:
+            print(f"{name:12} no list; name one with {flag}, as `{name}:<model>`")
+        else:
+            print(f"{name:12} model can't be chosen from here; it uses its own default")
+    return 0
 
 
 def main(argv):
@@ -130,12 +182,17 @@ def main(argv):
     r.add_argument("--round", required=True, type=int)
     r.add_argument("--base", default="main")
     r.add_argument("--branch", default="")
+    r.add_argument("--name", default="", help="file suffix for a panel member, e.g. antigravity")
     r.add_argument("--port", default="")
     r.add_argument("--extra", default="")
     t = sub.add_parser("tools")
     t.add_argument("--probe", action="store_true", help="also ask each tool to answer OK")
+    m = sub.add_parser("models")
+    m.add_argument("tool", nargs="?", default="")
     args = top.parse_args(argv)
 
+    if args.cmd == "models":
+        return models(args.tool)
     if args.cmd == "tools":
         for tool, program in PROGRAMS.items():
             path = shutil.which(program)

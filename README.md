@@ -73,11 +73,33 @@ built the code. Say Claude Code builds and Antigravity reviews the code:
 5. **Watch it.** The web page's **Jobs** tab shows which tool built, which
    reviewed, each verdict, and a warning mark if a review fell back.
 
-**Which model reviews?** The factory does not pick one. The second tool uses
-whatever model it is set to, so change it in that tool's own settings (for
-`agy`, its model setting or login). The building tool's model is chosen the
-usual way. If the other tool isn't installed or fails, that reviewer runs in
-the building tool instead and the factory tells you; it never skips a review.
+**Choose the reviewing model.** Add it after the tool name, as `tool:model`:
+
+```json
+"reviewers": { "code": "antigravity:gemini-4-neon-high" }
+```
+
+Run `/factory models` to see what each installed tool offers (Antigravity lists
+its own; for Claude Code, Codex and OpenCode you name one, such as `sonnet`).
+With no model the tool uses its own default. Grok and Copilot have no model flag
+we have checked, so a model there fails and the reviewer falls back.
+
+**Use a panel.** Give a reviewer a list and every tool in it reviews the same
+change alone, and all their reviews count:
+
+```json
+"reviewers": { "code": ["claude-code", "antigravity:gemini-4-neon-high"] }
+```
+
+A finding two tools raise independently is strong evidence. A panel costs one
+review per member, and the code goes to every vendor in it.
+
+**Models for the other roles.** `role_models` sets a model for a role that runs
+in the building tool, such as `{"builder": "opus", "reviewer-ux": "sonnet"}`. Only
+Claude Code can honour it; other tools use the session's model.
+
+If the other tool isn't installed or fails, that reviewer runs in the building
+tool instead and the factory tells you; it never skips a review.
 
 The code under review goes to the second tool's vendor, so it is off by default.
 More detail, requirements and what has been tested:
@@ -107,6 +129,24 @@ targeted cases don't recur over 3 runs.
 
 At every level, mistakes become answer-key cases automatically. The verifier
 only gets stricter.
+
+Three habits keep that honest:
+
+- **Proven findings only.** A reviewer's finding needs a `Run:` and the
+  `Output:` it printed, or an `Evidence:` path and line. One with neither is a
+  note and can't block. The builder reproduces a finding before fixing it, and
+  says so when it can't. `factory/findings.py` checks the format; nothing in a
+  review is ever run by the factory.
+- **Enforce, don't just write down.** Each case records how the mistake is
+  stopped (`enforced_by`: design, types, a `check:` command, a test, or only a
+  note), strongest first. A mistake that comes back while it was only a note is
+  reported as never enforced, and the coach writes a stronger case.
+- **Principles.** `factory/principles/` holds eight short rules (smallest change,
+  prove it works, fix root causes, and so on) that the builder applies and the
+  code reviewer checks.
+
+The spec-writer also runs a quick experiment instead of asking you, when a run
+can settle the question.
 
 ```
 feature → spec → build → [security · ux · ui · code] → approve → merge
@@ -286,7 +326,8 @@ update, keeping your own rules.
 | --- | --- | --- |
 | `runtime` | `auto` | Which coding tool is running; [detected](docs/TOOLS.md) unless you set it |
 | `review_tool` | `same` | The tool every reviewer runs in; `same` is the tool running the job |
-| `reviewers` | none | Per-reviewer tool, such as `{"code": "antigravity"}`; see [above](#build-in-one-tool-review-in-another) |
+| `reviewers` | none | Per-reviewer tool, with an optional model or a list for a panel, such as `{"code": "antigravity:gemini-4-neon-high"}`; see [above](#build-in-one-tool-review-in-another) |
+| `role_models` | none | A model per role that runs in the building tool, such as `{"builder": "opus"}` (Claude Code only) |
 | `base_branch` | `main` | Where jobs start from and merge into |
 | `improvement_level` | `2` | Who applies the factory's changes to itself (see above) |
 | `max_resumes` | `2` | Extra build rounds a run gets after the first review |
@@ -310,6 +351,7 @@ In any [supported tool](#supported-tools), from the repo root:
 /factory improve approve|reject|revert <id>
 /factory improve note "reviewers must check dark mode"
 /factory tools                                  which tool CLIs are installed; who reviews what
+/factory models                                 which model each role uses; change it on request
 ```
 
 Before building, a job pauses if the spec needs something only you can decide: a
@@ -353,7 +395,8 @@ docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md, docs/WEB-UI.md, docs/TOOLS.md
 kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
-             skills/  audits/  runtimes/  xreview.py  activity.py
+             skills/  audits/  runtimes/  xreview.py  activity.py  findings.py
+             principles/
              backlog.md  dashboard.html  assess.md
   .claude/   skills/{factory,assess}/SKILL.md  agents/*.md
   .agents/   skills/{factory,assess}/SKILL.md
@@ -368,3 +411,9 @@ python3 -m venv venv && source venv/bin/activate    # once
 pip install -r tests/requirements.txt && playwright install chromium
 python3 tests/test_web.py
 ```
+
+## Credits
+
+Proven findings, review panels, the enforcement ladder and the principles were
+inspired by [pstack](https://github.com/cursor/plugins/tree/main/pstack) by
+poteto (MIT). Foundry's versions are written fresh for this loop.

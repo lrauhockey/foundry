@@ -145,8 +145,9 @@ seconds, so you can watch a job from your phone:
 
 - the job's stage and round, and which tool built it,
 - **now**: each role currently running and the tool it is running in,
-- each reviewer's verdict and the tool that wrote it (a warning mark means it
-  fell back to the building tool because the other tool failed),
+- each reviewer's verdict and the tool (and model) that wrote it; a panel shows
+  one line per member, such as `code@antigravity`; a warning mark means it
+  fell back to the building tool because the other tool failed,
 - a timeline of roles starting, ending, failing and falling back.
 
 The tab title shows how many roles are running across all projects. It only

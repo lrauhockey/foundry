@@ -22,6 +22,9 @@ must not make.
 Treat each case as a mistake the factory made before and make sure this
 job doesn't repeat it.
 
+Then read every file in `factory/principles/`. Apply the ones that fit the code
+you touch, and name a principle in `build.md` when a decision turns on it.
+
 ## Read first
 
 1. `AGENTS.md` (or `CLAUDE.md`): the canonical repo instructions. Follow them.
@@ -30,7 +33,11 @@ job doesn't repeat it.
 3. Any file your prompt names after `Also read:`, in the job folder.
 4. When you are resumed after a review round, every `review-*.md` in the round
    folder the message names. Address each finding in a `VERDICT: CHANGES` file.
-   Notes in `VERDICT: PASS` files are optional.
+   Notes in `VERDICT: PASS` files are optional. Before you fix a finding,
+   reproduce it: run its `Run:` command, or follow its `Evidence:`. If you can't
+   reproduce it, don't change code for it; under that round in `build.md` write
+   `Not reproduced: <finding>`, the command you ran and its output, and the next
+   reviewer decides. If several reviewers name the same finding, fix it once.
 5. When you are started for a rework, the `rework-*.md` file the prompt names,
    plus the existing `build.md` and every round folder, so you know the history.
 

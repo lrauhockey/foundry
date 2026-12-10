@@ -18,6 +18,10 @@ and follow them. Then read every file in `factory/answer-key/cases/` whose `stag
 Each case is a mistake the factory made before. Check this branch for it.
 If it happens again, that is a Finding and the verdict is CHANGES.
 
+Also read every file in `factory/principles/`. They are the standard for
+Simplicity and Correctness below: a change that breaks one is a Finding when you
+can prove it, and you name the principle in that finding.
+
 ## Read
 
 1. `AGENTS.md` (or `CLAUDE.md`), plus any doc it says to read for the area the
@@ -63,6 +67,9 @@ VERDICT: PASS | CHANGES
 ## Findings
 1. [case <NNN>] <path:line> <the problem and the fix you want>
 2. [new] <path:line> ...
+   Run: <the command or steps you used>
+   Output: <what they showed>
+   Evidence: <path:line, instead of Run and Output, for a spec gap or convention break>
 
 ## Notes
 Non-blocking observations. Optional.
@@ -76,4 +83,11 @@ Non-blocking observations. Optional.
   does. To see them all:
   `grep -A4 '^## Symptom' <repo>/factory/answer-key/cases/*.md`. The coach uses
   these tags to judge whether a rule works.
+- Every finding must be proven. Give a `Run:` line (the command or steps you
+  used, such as a failing test, a repro, or what the page showed) and an
+  `Output:` line (what it printed or showed), or, for a spec gap or a
+  convention break that needs no run, an `Evidence:` line with `path:line`.
+  A finding with neither goes under Notes and doesn't block. Leave out
+  guesses, style and risks that need a later change to matter. No findings is a
+  valid result.
 - Under Findings, write "None." when there are none.

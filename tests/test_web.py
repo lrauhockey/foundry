@@ -312,8 +312,9 @@ class WebTest(unittest.TestCase):
     def test_jobs_tab_shows_which_tool_is_doing_what(self):
         self.make_job("002-footer", {
             "feature": "Add a footer", "runtime": "claude-code", "stage": "review", "round": 1,
-            "reviews": {"security": "PASS", "code": "pending"},
-            "reviewer_tools": {"security": "claude-code", "code": "antigravity"}, "review_fallbacks": []},
+            "reviews": {"security": "PASS", "code": "pending", "code@antigravity": "CHANGES"},
+            "reviewer_tools": {"security": "claude-code", "code": "claude-code", "code@antigravity": "antigravity:gemini-4-neon-high"},
+            "review_fallbacks": []},
             [("builder", "claude-code", "start", ""), ("builder", "claude-code", "end", "READY"),
              ("reviewer-security", "claude-code", "start", ""), ("reviewer-security", "claude-code", "end", "PASS"),
              ("reviewer-code", "antigravity", "start", "round 1, from another tool")])
@@ -329,7 +330,8 @@ class WebTest(unittest.TestCase):
         running = jobs.locator(".job", has_text="002-footer")
         expect(running.locator(".doing")).to_contain_text("reviewer-code")
         expect(running.locator(".doing")).to_contain_text("in antigravity")
-        expect(running).to_contain_text("code: pending · antigravity")
+        expect(running).to_contain_text("code: pending · claude-code")
+        expect(running).to_contain_text("code@antigravity: CHANGES · antigravity:gemini-4-neon-high")  # a panel member
         expect(running).to_contain_text("security: PASS · claude-code")
         expect(self.page.locator("#tabJobs")).to_have_text("Jobs (1 running)")
         done = jobs.locator(".job", has_text="001-header")

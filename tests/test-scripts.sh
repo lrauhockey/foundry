@@ -180,12 +180,15 @@ xr="$tmp/xr"; mkdir -p "$xr/bin" "$xr/factory/jobs/001-x" && cp "$here/kit/facto
 git -C "$xr" init -q -b main && echo a > "$xr/a.txt" && g "$xr" add -A && g "$xr" commit -qm base
 cat > "$xr/bin/agy" <<'FAKE'
 #!/bin/sh
+[ "$1" = models ] && { printf 'gemini-x\tGemini X\n'; exit 0; }
 case "$FAKE" in
   changes) printf 'thinking...\n\033[1mVERDICT: CHANGES\033[0m\n\n## Checks\nt: pass\n\n## Findings\n1. [new] a.txt:1 bad\n' ;;
   pass)    printf 'VERDICT: PASS\n\n## Findings\nNone.\n' ;;
   noverdict) echo "I looked and it seems fine" ;;
   edits)   echo x >> a.txt; printf 'VERDICT: PASS\n' ;;
+  cache)   mkdir -p __pycache__ && echo x > __pycache__/a.pyc; printf 'VERDICT: PASS\n' ;;
   hang)    sleep 30 ;;
+  args)    printf 'VERDICT: PASS\n\n## Notes\nargs: %s\n' "$*" ;;
 esac
 FAKE
 chmod +x "$xr/bin/agy"
@@ -213,12 +216,45 @@ check "activity.py appends a line" 'tail -1 "$log" | grep -q "\"role\": \"builde
 check "activity.py refuses a bad event" '! python3 "$xr/factory/activity.py" "$xr/factory/jobs/001-x" builder claude-code nope 2> /dev/null'
 check "playbook explains cross-tool review and fallback" 'grep -q "Reviewers from another tool" "$here/kit/factory/playbook.md" && grep -q "review_fallbacks" "$here/kit/factory/playbook.md"'
 check "config has review_tool and reviewers" 'grep -q "\"review_tool\": \"same\"" "$here/kit/factory/config.json" && grep -q "\"reviewers\"" "$here/kit/factory/config.json"'
+# model choice and review panels
+(cd "$xr" && FAKE=args PATH="$xr/bin:$PATH" python3 factory/xreview.py review antigravity:gemini-x reviewer-code --worktree "$xr" --job "$xr/factory/jobs/001-x" --round 2 --name antigravity >/dev/null 2>"$tmp/xerr"); code=$?
+panel="$xr/factory/jobs/001-x/round-2/review-code-antigravity.md"
+check "tool:model passes the model flag" '[ "$code" = 0 ] && grep -q -- "--model gemini-x" "$panel"'
+check "review says which model wrote it" 'grep -q "Reviewed by: antigravity, model gemini-x" "$panel"'
+check "a panel member gets its own file" '[ -e "$panel" ] && [ ! -e "$xr/factory/jobs/001-x/round-2/review-code.md" ]'
+(cd "$xr" && FAKE=args PATH="$xr/bin:$PATH" python3 factory/xreview.py review antigravity reviewer-code --worktree "$xr" --job "$xr/factory/jobs/001-x" --round 3 >/dev/null 2>&1)
+check "without a model no model flag is passed" '! grep -q -- "--model" "$xr/factory/jobs/001-x/round-3/review-code.md"'
+printf '#!/bin/sh\necho VERDICT: PASS\n' > "$xr/bin/grok"; chmod +x "$xr/bin/grok"
+(cd "$xr" && PATH="$xr/bin:$PATH" python3 factory/xreview.py review grok:fast reviewer-code --worktree "$xr" --job "$xr/factory/jobs/001-x" --round 4 >/dev/null 2>"$tmp/xerr"); code=$?
+check "a model for a tool with no model flag fails loudly" '[ "$code" = 2 ] && grep -q "choose a model for" "$tmp/xerr" && [ ! -e "$xr/factory/jobs/001-x/round-4/review-code.md" ]'
+check "xreview models lists a tool's models" '(cd "$xr" && PATH="$xr/bin:$PATH" python3 factory/xreview.py models antigravity) | grep -q "gemini-x"'
+rm -rf "$xr/factory/jobs/001-x/round-5"
+(cd "$xr" && FAKE=cache PATH="$xr/bin:$PATH" python3 factory/xreview.py review antigravity reviewer-code --worktree "$xr" --job "$xr/factory/jobs/001-x" --round 5 >/dev/null 2>&1); code=$?
+check "test caches left by a reviewer are not an edit" '[ "$code" = 0 ] && [ -e "$xr/factory/jobs/001-x/round-5/review-code.md" ]'
+# proven findings, principles, the enforcement ladder
+good="$tmp/good.md"; bad="$tmp/bad.md"
+printf 'VERDICT: CHANGES\n\n## Findings\n1. [new] a.js:3 broken\n   Run: node a.js\n   Output: TypeError\n2. [case 002] b.js:1 style\n   Evidence: b.js:1\n\n## Notes\nx\n' > "$good"
+printf 'VERDICT: CHANGES\n\n## Findings\n1. [new] a.js:3 broken\n   Run: node a.js\n2. [new] c.js:9 slow\n\n## Notes\nx\n' > "$bad"
+printf 'VERDICT: PASS\n\n## Findings\nNone.\n' > "$tmp/none.md"
+check "findings.py passes proven findings" 'python3 "$here/kit/factory/findings.py" "$good" > /dev/null'
+check "findings.py passes a review with none" 'python3 "$here/kit/factory/findings.py" "$tmp/none.md" > /dev/null'
+python3 "$here/kit/factory/findings.py" "$bad" > "$tmp/fout"; code=$?
+check "findings.py flags a finding with no proof" '[ "$code" = 1 ] && grep -q "2 unproven" "$tmp/fout" && grep -q "c.js:9" "$tmp/fout"'
+for role in security ux ui code; do
+  check "reviewer-$role asks for proof on each finding" 'grep -q "Run:" "$here/kit/factory/roles/reviewer-$role.md" && grep -q "Evidence:" "$here/kit/factory/roles/reviewer-$role.md"'
+done
+check "playbook sends unproven findings back" 'grep -q "findings.py" "$here/kit/factory/playbook.md"'
+check "builder reproduces a finding before fixing it" 'grep -q "Not reproduced" "$here/kit/factory/roles/builder.md"'
+check "principles ship, and builder and code reviewer read them" '[ "$(ls "$here/kit/factory/principles" | wc -l)" -ge 8 ] && grep -q "factory/principles" "$here/kit/factory/roles/builder.md" && grep -q "factory/principles" "$here/kit/factory/roles/reviewer-code.md"'
+check "spec-writer settles questions by running something first" 'grep -q "running something settles it" "$here/kit/factory/roles/spec-writer.md"'
+check "coach grades how each case is enforced" 'grep -q "enforced_by" "$here/kit/factory/roles/coach.md" && grep -q "never enforced" "$here/kit/factory/roles/coach.md" && grep -q "enforced_by" "$here/kit/factory/roles/auditor.md"'
+check "playbook has /factory models and role_models" 'grep -q "## /factory models" "$here/kit/factory/playbook.md" && grep -q "\"role_models\"" "$here/kit/factory/config.json"'
 
 # --- answer key -----------------------------------------------------------
 cases="$repo/factory/answer-key/cases"
 mkdir -p "$repo/src" && echo "a { color: #333 }" > "$repo/src/a.css"
 printf 'stage: ui\ncheck: ! grep -rqE "#[0-9a-fA-F]{3,6}" src\n' > "$cases/001-hex.md"
-printf 'stage: code\ncheck: test -d src\n' > "$cases/002-src.md"
+printf 'stage: code\ncheck: test -d src\nenforced_by: check\n' > "$cases/002-src.md"
 printf 'stage: ux\ncheck: manual\n' > "$cases/003-manual.md"
 "$repo/factory/answer-key/run.sh" "$repo" > "$tmp/out6" 2>&1
 check "run.sh fails on a failing case" '[ $? -ne 0 ]'

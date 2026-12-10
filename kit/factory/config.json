@@ -6,5 +6,6 @@
   "port_base": 5100,
   "review_tool": "same",
   "reviewers": {},
+  "role_models": {},
   "runtime": "auto"
 }

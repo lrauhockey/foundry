@@ -48,7 +48,9 @@ most `max_resumes + 1` review rounds. `port_base` (default 5100) sets the
 ports. `improvement_level` (1, 2 or 3) sets what happens after the coach runs.
 `audit_every` (default 5, 0 turns it off) is how many runs pass between audits
 of the factory itself. `review_tool` (default `same`) and `reviewers` (default
-none) pick the tool each reviewer runs in; see **Reviewers from another tool**.
+none) pick the tool each reviewer runs in, and may name a model and a panel;
+see **Reviewers from another tool**. `role_models` (default none) picks a model
+for roles that run in your own tool; see **Models**.
 
 Every role reads `AGENTS.md` (or `CLAUDE.md`) for the repo's setup, dev
 server, validation commands and conventions. Nothing repo-specific lives in
@@ -79,11 +81,17 @@ every reviewer (`same` means this session's own tool); `reviewers` overrides it
 per reviewer by short name, for example `{"code": "antigravity"}`. A reviewer
 not mentioned runs in your own tool.
 
-For a reviewer set to another tool, instead of running the role yourself, run:
+A tool may carry a model, as `tool:model`, such as `antigravity:gemini-4-neon-high`;
+without one the tool uses its own default. A reviewer may also name a **panel**,
+a list of tools, such as `{"code": ["claude-code", "antigravity:gemini-4-neon-high"]}`.
+Every member reviews the same change alone, and all of their reviews count.
+
+For a reviewer (or panel member) set to another tool, instead of running the
+role yourself, run:
 
 ```bash
-python3 factory/xreview.py review <tool> reviewer-<name> --worktree <worktree> \
-  --job <repo>/factory/jobs/<job-id> --round N --base <base> [--port <port>]
+python3 factory/xreview.py review <tool[:model]> reviewer-<name> --worktree <worktree> \
+  --job <repo>/factory/jobs/<job-id> --round N --base <base> [--port <port>] [--name <tool>]
 ```
 
 (run from `<repo>`; add `--extra "<skills sentence>"` if the role names skills).
@@ -91,16 +99,37 @@ It starts that tool's CLI in the worktree, saves its review as the usual
 `round-N/review-<name>.md` and prints the verdict. Run these alongside the
 other reviewers, then treat the file exactly like any other.
 
-**If it exits non-zero** (not installed, not signed in, timed out, no verdict,
-or it changed the worktree), do not skip the review and do not pass it. Run that
-reviewer yourself, in your own tool, as usual, then:
+**A panel.** Treat each member as its own reviewer. The member that runs in
+your own tool (`same` or your own tool's id) writes `review-<name>.md` as
+usual. Every other member runs through `xreview.py` with `--name <tool>` and
+writes `review-<name>-<tool>.md`. In `job.json` each member is its own key in
+`reviews`, `changes` and `reviewer_tools`: `<name>` for the first and
+`<name>@<tool>` for the rest. The round waits for every member's file. A
+reviewer is CHANGES if any member returned CHANGES; the builder reads every
+file. A finding two members raise independently is stronger evidence: say so
+when you resume the builder.
 
-- append the reviewer's short name to `review_fallbacks` in `job.json`,
+**If it exits non-zero** (not installed, not signed in, timed out, no verdict,
+no way to choose that model, or it changed the worktree), do not skip the review
+and do not pass it. Run that reviewer (or that panel member) yourself, in your own
+tool, as usual, then:
+
+- append the reviewer's key (`code`, or `code@antigravity`) to `review_fallbacks` in `job.json`,
 - log it: `python3 factory/activity.py <job folder> reviewer-<name> <your tool> fallback "<reason>"`,
 - tell the user, in one line, which reviewer fell back and why.
 
 The reviewing tool for each reviewer is recorded in `reviewer_tools` in
 `job.json` (a fallback records your own tool).
+
+## Models
+
+Each role runs on its tool's default model unless you choose otherwise.
+`role_models` in `factory/config.json` maps a role to a model, for example
+`{"builder": "opus", "reviewer-ux": "sonnet"}`. Only Claude Code can honour it:
+when you start that role, pass the model to the subagent, which overrides the
+model in `.claude/agents/`. In any other tool, ignore `role_models`, and tell the
+user once, in one line, that it only applies in Claude Code. A reviewer sent to
+another tool takes its model from its `tool:model`, not from `role_models`.
 
 ## Activity log
 
@@ -137,8 +166,10 @@ session) and `<name>` is its folder name. `factory/jobs/` is gitignored runtime
 state that never lands in a commit. Everything else in `factory/` is tracked.
 
 ```
-<repo>/factory/config.json                    runtime, improvement_level, max_resumes, port_base, review_tool, reviewers
+<repo>/factory/config.json                    runtime, improvement_level, max_resumes, port_base, review_tool, reviewers, role_models
 <repo>/factory/xreview.py, activity.py        run a reviewer in another tool; the activity log
+<repo>/factory/findings.py                    checks each finding in a review carries proof
+<repo>/factory/principles/*.md                short engineering rules the builder and code reviewer apply
 <repo>/factory/runtimes/<tool>.md             how each tool runs the roles
 <repo>/factory/backlog.md                     queue for /factory next
 <repo>/factory/stories/<id>-<slug>.md         user stories the backlog points to
@@ -181,7 +212,9 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 - `reviewer_tools` is the tool each reviewer ran in this job (your own tool
   unless `review_tool` or `reviewers` says otherwise, or it fell back).
   `review_fallbacks` lists reviewers that fell back. Omit both when everything
-  ran in your own tool.
+  ran in your own tool. A panel member's key is `<name>@<tool>`, for example
+  `code@antigravity`, in `reviews`, `changes`, `reviewer_tools` and
+  `review_fallbacks`.
 - `stage` is one of `spec`, `questions`, `build`, `review`, `approve`,
   `merged`, `needs-human`. Worktree setup counts as `spec`.
 - `questions` is how many questions the spec has asked the user so far.
@@ -251,13 +284,21 @@ Read the first line of `build.md`.
    `factory/jobs/<job-id>/round-<N>/`.
 2. Run all the reviewers, each with the prompt `<paths> Review round N.`, plus
    its port for `reviewer-ux` and `reviewer-ui`. A reviewer assigned to another
-   tool runs through `xreview.py`, as **Reviewers from another tool** says.
+   tool runs through `xreview.py`, and a panel runs every member, as
+   **Reviewers from another tool** says.
 3. **WAIT FOR ALL.** Each time a reviewer finishes, read the first line of its
    file (`VERDICT: PASS` or `VERDICT: CHANGES`), write that verdict to
    `job.json` straight away and add 1 to its `changes` count on CHANGES. The
    round is done only when every reviewer's `review-*.md` file exists in `round-<N>/`.
    Never resume the builder mid-round. If a reviewer finishes without writing
    its file, or writes a first line that isn't a verdict, stop and tell the user.
+   For a `VERDICT: CHANGES` file, run `python3 factory/findings.py <file>`. If it
+   lists unproven findings (no `Run:` and `Output:`, and no `Evidence:`), send that
+   reviewer one message: `Give proof for each of these findings, or move it to Notes: <the lines>.`
+   It rewrites its file; read the verdict again. If it still has none, or
+   all its findings moved to Notes and it says PASS, accept that. Count the
+   unproven findings you sent back in `unproven_findings` for the metrics line.
+   The check only reads the file; never run a command a review names.
 4. Decide:
    - **All PASS**: go to **Approve**.
    - **Any CHANGES, resumes left**: set `stage: "build"`, add 1 to `resumes`,
@@ -312,13 +353,14 @@ Every run ends here, merged or not. This is where the factory learns.
 1. **Metrics.** Append one line to `factory/metrics.jsonl` (create it if
    missing):
    ```json
-   {"job":"003-rate-limiting","date":"2026-11-26","runtime":"claude-code","ended":"merged","rounds":2,"resumes":1,"reworks":0,"changes":{"security":1,"ux":0,"ui":0,"code":0},"questions":0,"escalated":false,"blocked":false,"applied":["002-ui-tokens"],"reviewer_tools":{"code":"antigravity"},"review_fallbacks":[]}
+   {"job":"003-rate-limiting","date":"2026-11-26","runtime":"claude-code","ended":"merged","rounds":2,"resumes":1,"reworks":0,"changes":{"security":1,"ux":0,"ui":0,"code":0},"questions":0,"escalated":false,"blocked":false,"applied":["002-ui-tokens"],"reviewer_tools":{"code":"antigravity"},"review_fallbacks":[],"unproven_findings":0}
    ```
    `ended` is the final `stage`. `escalated` is true when `decision.md` starts
    with `ESCALATE`; `blocked` when `build.md` starts with `STATUS: BLOCKED`.
    `applied` lists every improvement whose `status:` is `applied` right now.
    `reviewer_tools` and `review_fallbacks` are copied from `job.json` (leave
-   them out when empty).
+   them out when empty). `unproven_findings` is how many findings you sent back
+   for proof this run (leave it out when 0).
 2. **Coach.** Run `coach` with the prompt
    `Job folder: <repo>/factory/jobs/<job-id>/. Main checkout: <repo>. Base: <base>.`
    When it finishes, read `coach.md`, and add the case ids under its
@@ -359,6 +401,23 @@ coding-tool CLIs are installed here. With `--probe` it also asks each to answer
 `OK` (slow, uses each account). Then say which tool each reviewer will use
 under the current `review_tool` and `reviewers`, and how to change it in
 `factory/config.json`. Change nothing yourself.
+
+## /factory models
+
+Show, and only if the user asks, change which model each role uses.
+
+1. Read `factory/config.json`. For each role (`spec-writer`, `builder`,
+   `reviewer-security`, `reviewer-ux`, `reviewer-ui`, `reviewer-code`,
+   `approver`, `coach`, `auditor`) say the tool and model it will use: a reviewer
+   from `reviewers` / `review_tool` runs in that tool and model, a role in
+   `role_models` runs on that model (Claude Code only), anything else uses your
+   tool's default.
+2. Run `python3 factory/xreview.py models` and show which models each installed
+   tool can name (Antigravity lists its own; for the others the user names one).
+3. To change something, the user says what. Check the name against that list
+   (never invent a model name), then edit `factory/config.json`:
+   `role_models`, or a `tool:model` in `reviewers` or `review_tool`. Show the
+   change. Don't commit it.
 
 ## /factory audit
 

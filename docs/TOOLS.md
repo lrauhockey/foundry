@@ -83,10 +83,6 @@ builder's tool talked itself past is more likely to be caught.
 4. Run `/factory` as usual in the building tool. The Jobs tab on the web page
    shows which tool built, which reviewed, and each verdict.
 
-**Which model?** The factory does not choose the reviewing model. The second
-tool uses whatever model it is set to, so change it in that tool's own
-settings. There is no `review_model` setting yet.
-
 Set it in `factory/config.json`:
 
 ```json
@@ -103,6 +99,46 @@ Tool names are the same as for `runtime`. A reviewer not listed runs in the
 building tool. The commonest setup is the one above: build in Claude Code, have
 Antigravity review the code.
 
+**Which model?** Add it after the tool name: `"antigravity:gemini-4-neon-high"`.
+Without one the tool uses its own default. `/factory models` (or
+`python3 factory/xreview.py models`) lists what each installed tool offers:
+Antigravity lists its own with `agy models`, and for the others you name a model
+the tool accepts. The flag each tool takes, from its help:
+
+| Tool | Model flag | Checked as a reviewer |
+| --- | --- | --- |
+| Antigravity | `--model` | Yes, with a model named (December 2026) |
+| Claude Code | `--model` | Not as a reviewer; `claude -p --model sonnet` answers |
+| Codex, OpenCode | `-m` | Not tried |
+| Grok, Copilot | none we have checked | A model here fails, so the reviewer falls back |
+
+**A panel.** Give a reviewer a list and every tool in it reviews the same
+change, alone:
+
+```json
+"reviewers": { "code": ["claude-code", "antigravity:gemini-4-neon-high"] }
+```
+
+The member in the building tool writes `review-code.md`; the others write
+`review-code-<tool>.md`. Each member has its own entry in `job.json` and on the
+Jobs tab (`code`, `code@antigravity`). A reviewer is `CHANGES` if any member
+is, and the builder reads every file. A finding two members raise independently
+is the strongest evidence. A panel costs a review per member, and the code goes
+to each vendor in it. A member that fails falls back to the building tool and
+you are told.
+
+**Models for the other roles.** `role_models` maps a role to a model:
+`{"builder": "opus", "reviewer-ux": "sonnet"}`. Only Claude Code can honour it,
+by passing the model when it starts that subagent; other tools ignore it and
+tell you. Without an entry a role uses the model in `.claude/agents/<role>.md`
+in Claude Code and the session's model elsewhere.
+
+**Proof.** Each finding in a review needs a `Run:` and `Output:`, or an
+`Evidence:` path and line; `factory/findings.py` checks the format and the
+orchestrator sends unproven findings back once. This matters most across tools,
+where a reviewer you didn't build around may flag things that aren't real. The
+factory never runs the commands a review names.
+
 **How it works.** For such a reviewer the orchestrator runs
 `factory/xreview.py`, which starts the other tool's one-shot command in the job's
 worktree, gives it the reviewer's role file, and saves what it prints as the
@@ -112,7 +148,8 @@ the job doesn't change: `CHANGES` still sends it back to the builder.
 **Read-only.** A reviewer must not edit the code. Each tool is started with its
 own read-only settings (Antigravity: plan mode, with commands allowed so it can
 run your tests; Claude Code: no edit tools), and afterwards the worktree is
-checked. A review from a tool that changed anything is thrown away.
+checked. A review from a tool that changed anything is thrown away. Python and
+pytest cache folders that running your tests leaves behind don't count.
 
 **If it fails**, the factory does not skip or pass the review. It runs that
 reviewer in the building tool instead, says so in one line, and records it:

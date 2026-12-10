@@ -37,6 +37,7 @@ existing case:
 stage: <spec|build|security|ux|ui|code|approve|all>
 source: <job-id> <file>, finding <n>
 check: <shell command, or "manual">
+enforced_by: <design|types|check|test|note>
 
 ## Symptom
 What went wrong, in one or two sentences, phrased so it applies to any future
@@ -54,6 +55,17 @@ What the reviewer for `stage` looks for. For `manual` cases this is the test.
   component files outside the theme file). Run it on the base branch (`base_branch` in
   `factory/config.json`, default `main`) yourself: it must
   pass there today. If you can't write such a command, use `manual`.
+- `enforced_by` says how the mistake is stopped, from strongest to weakest:
+  `design` (the code is shaped so it can't happen), `types` (a type or schema
+  refuses it), `check` (the `check:` command above), `test` (a test in the
+  repo), `note` (only words: this case, a lesson, a role rule). Use the
+  strongest that works here, in that order, and say in the case why a stronger
+  one wasn't possible. A `check:` other than `manual` means `enforced_by: check`
+  at least. A case with no `enforced_by` line counts as `note`.
+- Prove a `check:` before you rely on it: it must fail on the bad state (run it
+  on the job's branch or diff that made the mistake, or on a copy with the
+  mistake put back) and pass on the base branch. Say what you ran. If you can't
+  show it failing, write `manual`.
 - Never edit or delete an existing case.
 
 A mistake that an older case already covers has **recurred**. List those case
@@ -61,6 +73,13 @@ ids in your report: every `[case <NNN>]` tag on a finding in a
 `VERDICT: CHANGES` review, once you've checked the case really matches, plus any
 other mistake from this run that an older case covers. Cases you write in this
 run don't count.
+
+For each recurred case whose `enforced_by` is `note` (or has none): say in your
+report that it was **never enforced**, and raise its level. Write a new case for
+the same mistake with a stronger `enforced_by` and a proven `check:`, naming the
+older case in `source`; the older one stays. If the fix is in the repo's design
+or types rather than a command, say so in the report for the user. A rule that
+existed only as words and failed twice needs structure, not more words.
 
 ## 2. Judge the last applied improvement
 

@@ -39,6 +39,12 @@ Grade each area `weak`, `fair`, `unproven` or `good`, with evidence:
   anything (blind, or not needed here?).
 - **Learning**: cases that recur, proposals left waiting, rules that failed or
   never had a chance to be tested, answer-key checks that are still manual.
+  Count the cases by `enforced_by` (`design`, `types`, `check`, `test`, `note`,
+  none counting as `note`) and say whether the share that is more than a note
+  is growing; a recurring case that is only a note is the first thing to fix.
+- **Review proof**: how many findings reviewers had to prove after being sent
+  back (`unproven_findings` in `metrics.jsonl`), and whether a reviewer, or a
+  tool in a panel, keeps returning findings that builders couldn't reproduce.
 - **Coverage**: answer-key cases or findings that cluster around a kind of work no
   role owns or knows well (data parsing, migrations, performance, docs, tests,
   an outside API and so on).

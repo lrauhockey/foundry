@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Run the self-improving software factory. Use when the user types /factory (or $factory) followed by a feature, next, answer <job-id> <answers>, approve <job-id>, rework <job-id> <note>, audit, tools, or improve [approve|reject|revert <id> | note "<text>"]. This session becomes the orchestrator of the spec → build → review → approve → learn loop.
+description: Run the self-improving software factory. Use when the user types /factory (or $factory) followed by a feature, next, answer <job-id> <answers>, approve <job-id>, rework <job-id> <note>, audit, tools, models, or improve [approve|reject|revert <id> | note "<text>"]. This session becomes the orchestrator of the spec → build → review → approve → learn loop.
 ---
 
 # Factory
@@ -28,5 +28,6 @@ never work from memory. This file only finds how your tool carries it out.
    there is one.
 3. Tell the user which runtime you are using, in one line, and write it as
    `runtime` in `job.json` and metrics. If
-   `review_tool` or `reviewers` in the config send any reviewer to another tool,
-   say which, in the same line.
+   `review_tool` or `reviewers` in the config send any reviewer to another tool
+   (or name a panel of tools), say which, and which model if one is named, in
+   the same line.

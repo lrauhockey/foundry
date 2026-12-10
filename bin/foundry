@@ -32,7 +32,7 @@ TOOL_DIRS = (".claude", ".agents", ".opencode")
 KIT_PATHS = ("factory", ".claude", ".agents", ".opencode/commands")
 LESSONS = "factory/lessons.md"  # the old single file, split into factory/lessons/
 SENSITIVE = (
-    "factory/playbook.md", "factory/xreview.py", "factory/roles/approver.md", "factory/roles/coach.md",
+    "factory/playbook.md", "factory/xreview.py", "factory/findings.py", "factory/roles/approver.md", "factory/roles/coach.md",
     "factory/roles/auditor.md", "factory/answer-key/run.sh", "factory/runtimes/",
     ".claude/", ".agents/", ".opencode/",
 )
@@ -503,9 +503,9 @@ def project_jobs(path, limit=12):
         shown.append({
             "id": job.name, "feature": text(state.get("feature")), "runtime": text(state.get("runtime"), 40),
             "stage": text(state.get("stage"), 40), "round": state.get("round") if isinstance(state.get("round"), int) else 0,
-            "reviews": {text(k, 20): text(v, 20) for k, v in reviews.items()},
-            "reviewer_tools": {text(k, 20): text(v, 40) for k, v in tools.items()},
-            "review_fallbacks": [text(x, 20) for x in fallbacks],
+            "reviews": {text(k, 30): text(v, 20) for k, v in reviews.items()},
+            "reviewer_tools": {text(k, 30): text(v, 40) for k, v in tools.items()},
+            "review_fallbacks": [text(x, 30) for x in fallbacks],
             "doing": [] if finished else [{k: e[k] for k in ("role", "tool", "ts")} for e in doing.values()],
             "events": events[-40:],
         })

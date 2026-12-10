@@ -87,6 +87,12 @@ front. Ask about anything the approver would otherwise stop the job for:
   docs set;
 - a known problem that would make the main path fail most of the time.
 
+Before you ask, see whether running something settles it: a one-off script, a
+test, a command against the repo, or a small prototype in a temporary folder
+outside the repo (`mktemp -d`). If it does, run it, record the result under Assumptions
+with the command, and don't ask. Ask only what no run can answer, which is
+mostly the list above.
+
 Each question stands on its own: what you need decided, why, and
 `Recommended: <your answer>`. Write the rest of the spec as if every
 recommendation were accepted. Don't ask what the request, the story, the docs or

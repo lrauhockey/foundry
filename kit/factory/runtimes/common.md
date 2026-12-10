@@ -46,6 +46,13 @@ again, re-reading `build.md` and the round's reviews first.
   commit with git. If your tool blocks either, ask the user. Never turn off a
   sandbox or approval setting yourself.
 
+## Models
+
+`role_models` in `factory/config.json` picks a model per role, but only Claude
+Code can honour it. In any other tool each role runs on the session's model,
+so a weak model there means weak reviews. A reviewer sent to another tool names
+its model as `tool:model` (`/factory models` lists what each tool offers).
+
 ## Reviewers from another tool
 
 A reviewer can run in a different tool than the builder (`review_tool` and

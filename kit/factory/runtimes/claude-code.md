@@ -8,6 +8,10 @@ Use subagents, with these specifics instead of the general prompt.
 - **Builder**: spawn it with the name `builder-<job-id>`. To resume it, send the
   playbook's resume message with `SendMessage` to `builder-<job-id>`. For a
   rework, spawn a fresh one with the same name.
+- **Models**: if `role_models` in `factory/config.json` names the role, pass
+  that as the Agent tool's `model` (`sonnet`, `opus`, `haiku`, or a full model
+  id), which overrides the `model:` in `.claude/agents/<role>.md`. Without an
+  entry the agent file's model applies.
 - **Added agents**: if there is no subagent with a role's name yet, spawn a
   general-purpose one and tell it to read and follow `factory/roles/<role>.md`.
 - **Review round**: spawn all reviewers **in one message**, so they run in

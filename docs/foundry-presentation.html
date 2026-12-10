@@ -568,6 +568,36 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="spacer"></div>
 <aside>The setting is in factory/config.json. "code" is the reviewer’s short name (security, ux and ui are the others), or review_tool sends all of them. The tool runs once in the job’s worktree, read-only: it reads the diff, runs your tests and prints a verdict, and the usual review file is saved with a Reviewed by line. Fallback also happens when it times out, gives no verdict or edits a file. Checked live with Claude Code building and Antigravity reviewing; the other tools as reviewers are untried. Details are in docs/TOOLS.md.</aside>
 </section>
+<section id="models-panel">
+<div class="head">
+<p class="eyebrow">Two tools, one job</p>
+<h2>Choose the model, or use a panel</h2>
+</div>
+<div class="codebox rise" style="--i:0">"reviewers": { "code": ["claude-code", "antigravity:gemini-4-neon-high"] }</div>
+<div class="cards cols-3">
+<div class="card rise" style="--i:1"><p class="tag">tool:model</p><h3>Name the model</h3><p class="small">Add it after the tool. /factory models lists what each tool offers. Without one, the tool uses its own default.</p></div>
+<div class="card rise" style="--i:2"><p class="tag">panel</p><h3>Several tools, one review each</h3><p class="small">Every tool in the list reviews alone. Any CHANGES counts and the builder reads every file. Two tools finding the same thing is strong evidence.</p></div>
+<div class="card rise" style="--i:3"><p class="tag">role_models</p><h3>Models for the other roles</h3><p class="small">{"builder": "opus"} in the config. Only Claude Code can honour it; other tools use the session’s model.</p></div>
+</div>
+<div class="strip rise" style="--i:4"><p>A panel costs a review per member, and the code goes to every vendor in it. It is off until you set it.</p></div>
+<div class="spacer"></div>
+<aside>Checked live: Antigravity with a named model found a seeded bug and gave the command and output as proof. Grok and Copilot have no model flag we have checked, so a model there fails and the reviewer falls back to the building tool. Details are in docs/TOOLS.md.</aside>
+</section>
+<section id="better-checks" class="alt">
+<div class="head">
+<p class="eyebrow">Fewer false alarms</p>
+<h2>Proof, enforcement and principles</h2>
+</div>
+<div class="spacer"></div>
+<div class="cards cols-3">
+<div class="card rise" style="--i:0"><p class="tag">proof</p><h3>Proven findings only</h3><p class="small">A finding needs a Run and its Output, or an Evidence path and line. One without is a note and can’t block. The builder reproduces it before fixing it.</p></div>
+<div class="card rise" style="--i:1"><p class="tag">enforcement</p><h3>Enforce, don’t just write down</h3><p class="small">Each answer-key case records how it is stopped: design, types, a check, a test, or only a note. A mistake that returns after being only a note is reported as never enforced.</p></div>
+<div class="card rise" style="--i:2"><p class="tag">principles</p><h3>Eight short principles</h3><p class="small">Smallest change, prove it works, fix root causes and five more. The builder applies them and the code reviewer checks them.</p></div>
+</div>
+<div class="strip rise" style="--i:3"><p>The spec-writer also runs a quick experiment instead of asking you, when a run can settle the question.</p></div>
+<div class="spacer"></div>
+<aside>These came from reading pstack (github.com/cursor/plugins, MIT), rewritten for Foundry’s loop. The factory never runs a command named in a review, because it comes from the code under review.</aside>
+</section>
 <section id="use" class="alt">
 <div class="head">
 <p class="eyebrow">Run it</p>
