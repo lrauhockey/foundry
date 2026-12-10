@@ -74,6 +74,19 @@ One tool can build while another reviews. The reviewers' independence is the
 point: a model from a different vendor has different blind spots, so a bug the
 builder's tool talked itself past is more likely to be caught.
 
+**Setting it up, step by step.**
+
+1. Install the second tool and sign in to it once by hand (for Antigravity, run
+   `agy`, log in, quit). It uses its own account.
+2. In the repo, run `/factory tools` to check it is found on your `PATH`.
+3. Set who reviews what in `factory/config.json`, as below.
+4. Run `/factory` as usual in the building tool. The Jobs tab on the web page
+   shows which tool built, which reviewed, and each verdict.
+
+**Which model?** The factory does not choose the reviewing model. The second
+tool uses whatever model it is set to, so change it in that tool's own
+settings. There is no `review_model` setting yet.
+
 Set it in `factory/config.json`:
 
 ```json

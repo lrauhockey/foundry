@@ -558,15 +558,15 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <p class="eyebrow">Two tools, one job</p>
 <h2>Build in one tool, review in another</h2>
 </div>
-<div class="codebox rise" style="--i:0">"reviewers": { "code": "antigravity" }   <span style="opacity:.6">in factory/config.json</span></div>
-<div class="cards cols-3">
-<div class="card rise" style="--i:1"><p class="tag">builder</p><h3>Builds where you started</h3><p class="small">Spec, build, the other reviews and approval stay in the tool you ran /factory in, for example Claude Code.</p></div>
-<div class="card rise" style="--i:2"><p class="tag">reviewer-code</p><h3>Reviews in the other tool</h3><p class="small">agy runs once in the job’s worktree, read-only: it reads the diff, runs your tests and prints a verdict. The usual review file is saved.</p></div>
-<div class="card rise" style="--i:3"><p class="tag">fallback</p><h3>If it fails, you are told</h3><p class="small">Not installed, timed out, no verdict, or it edited a file: the reviewer runs in the building tool instead, and the job records it.</p></div>
+<div class="steps">
+<div class="step rise" style="--i:0"><p class="n">1</p><p class="t">Install the second tool, sign in once</p><p class="codebox">agy</p></div>
+<div class="step rise" style="--i:1"><p class="n">2</p><p class="t">Check it is found</p><p class="codebox">/factory tools</p></div>
+<div class="step rise" style="--i:2"><p class="n">3</p><p class="t">Choose who reviews what</p><p class="codebox">"reviewers": { "code": "antigravity" }</p></div>
+<div class="step rise" style="--i:3"><p class="n">4</p><p class="t">Run /factory as usual</p><p class="codebox">watch it on the Jobs tab</p></div>
 </div>
-<div class="strip rise" style="--i:4"><p>A different vendor has different blind spots. The reviewed code goes to that vendor’s account, so it is off until you set it.</p></div>
+<div class="strip rise" style="--i:4"><p>The reviewing tool uses its own model, set in that tool. If it fails, that reviewer runs in the building tool and you are told. The code goes to that vendor’s account, so it is off until you set it.</p></div>
 <div class="spacer"></div>
-<aside>Any reviewer can be sent to any supported tool by name, or review_tool sets one for all of them. Checked live with Claude Code building and Antigravity reviewing: it found both bugs in a deliberately broken change, and passed a correct one. The other tools as reviewers are built from their documentation and untried. Details are in docs/TOOLS.md.</aside>
+<aside>The setting is in factory/config.json. "code" is the reviewer’s short name (security, ux and ui are the others), or review_tool sends all of them. The tool runs once in the job’s worktree, read-only: it reads the diff, runs your tests and prints a verdict, and the usual review file is saved with a Reviewed by line. Fallback also happens when it times out, gives no verdict or edits a file. Checked live with Claude Code building and Antigravity reviewing; the other tools as reviewers are untried. Details are in docs/TOOLS.md.</aside>
 </section>
 <section id="use" class="alt">
 <div class="head">
