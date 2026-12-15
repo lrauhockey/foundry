@@ -46,6 +46,11 @@ identical files, so it makes no difference which one a tool picks.
 | Grok Build | `general-purpose` subagents | parallel | none | nothing known |
 | OpenCode | `general` subagents | parallel or one after another | none | a model that can use tools |
 
+- **No browser stops the job.** The UX and UI reviewers must open a visible
+  change themselves and write `Browser: driven`. With no browser they write
+  `unavailable`, and the job pauses for you: install `agent-browser` (or use a
+  tool that has a browser), or approve without the check, which is recorded as
+  `browser_unverified`. Where the table says "none", this applies.
 - **Models.** Only Claude Code picks a model per role (`.claude/agents/`). The
   others use your session's model for every role, so a weak model means weak
   reviews.

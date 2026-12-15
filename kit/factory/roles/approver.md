@@ -27,6 +27,10 @@ that the reviewers missed, ESCALATE and name the case.
    `rework-*.md`, and every `round-*/review-*.md`.
 3. The change: `git log --oneline <base>..<branch>` and `git diff <base>...<branch>`. `<base>` is the base branch your prompt names.
 
+If your prompt says the browser check was waived, a visible change was never
+looked at by anyone but the builder. Say so in `## Why`, and APPROVE only if
+the diff is small and every visual criterion is also covered by a test.
+
 ## Decide
 
 APPROVE only if all of these hold:

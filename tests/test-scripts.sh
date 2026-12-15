@@ -243,6 +243,16 @@ check "findings.py flags a finding with no proof" '[ "$code" = 1 ] && grep -q "2
 for role in security ux ui code; do
   check "reviewer-$role asks for proof on each finding" 'grep -q "Run:" "$here/kit/factory/roles/reviewer-$role.md" && grep -q "Evidence:" "$here/kit/factory/roles/reviewer-$role.md"'
 done
+printf 'VERDICT: PASS\nBrowser: driven\n\n## Findings\nNone.\n' > "$tmp/b-ok.md"
+printf 'VERDICT: PASS\nBrowser: unavailable\n\n## Findings\nNone.\n' > "$tmp/b-no.md"
+printf 'VERDICT: PASS\n\n## Findings\nNone.\n' > "$tmp/b-miss.md"
+check "findings.py --browser accepts driven" 'python3 "$here/kit/factory/findings.py" --browser "$tmp/b-ok.md" | grep -q "browser driven"'
+python3 "$here/kit/factory/findings.py" --browser "$tmp/b-no.md" > "$tmp/bout1"; code1=$?
+python3 "$here/kit/factory/findings.py" --browser "$tmp/b-miss.md" > "$tmp/bout2"; code2=$?
+check "findings.py --browser fails on unavailable and missing" '[ "$code1" = 1 ] && [ "$code2" = 1 ] && grep -q "browser unavailable" "$tmp/bout1" && grep -q "browser missing" "$tmp/bout2"'
+check "ux and ui reviews must carry a Browser line" 'grep -q "^Browser: driven" "$here/kit/factory/roles/reviewer-ux.md" && grep -q "^Browser: driven" "$here/kit/factory/roles/reviewer-ui.md" && grep -q "builder.s screenshots" "$here/kit/factory/roles/reviewer-ux.md"'
+check "playbook stops the job when a reviewer has no browser" 'grep -q "findings.py --browser" "$here/kit/factory/playbook.md" && grep -q "browser_unverified" "$here/kit/factory/playbook.md"'
+check "builder records its browser use" 'grep -q "^Browser: driven" "$here/kit/factory/roles/builder.md"'
 check "playbook sends unproven findings back" 'grep -q "findings.py" "$here/kit/factory/playbook.md"'
 check "builder reproduces a finding before fixing it" 'grep -q "Not reproduced" "$here/kit/factory/roles/builder.md"'
 check "principles ship, and builder and code reviewer read them" '[ "$(ls "$here/kit/factory/principles" | wc -l)" -ge 8 ] && grep -q "factory/principles" "$here/kit/factory/roles/builder.md" && grep -q "factory/principles" "$here/kit/factory/roles/reviewer-code.md"'

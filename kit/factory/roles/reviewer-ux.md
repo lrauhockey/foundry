@@ -39,8 +39,11 @@ server may talk to real services. When you're done, run
 `agent-browser --session <job-id>-ux close` and stop the dev server.
 
 If `agent-browser` is not installed, use the browser tool your runtime gives
-you (Antigravity has a built-in browser) under the same rules. With no
-browser at all, say so in your file and judge from the code.
+you (Antigravity has a built-in browser) under the same rules. Looking at the
+page yourself is the point of this review: the builder's screenshots and
+`build.md` do not count as your look. If you have no browser at all, write
+`Browser: unavailable` (below) and say what you could not check. Never write
+PASS on a visible change you only read the diff for.
 
 ## What to look for
 
@@ -59,6 +62,7 @@ If the branch has no user-facing change, write PASS and say so.
 
 ```markdown
 VERDICT: PASS | CHANGES
+Browser: driven | not needed | unavailable
 
 ## Findings
 1. [case <NNN>] <path:line or page> <the problem, who it affects, and the fix you want>
@@ -71,7 +75,11 @@ VERDICT: PASS | CHANGES
 Non-blocking observations. Optional.
 ```
 
-- The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
+- The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`. The
+  second is `Browser:` and one of: `driven` (you loaded the page in a browser
+  yourself and say under Notes what you saw), `not needed` (the branch has no
+  user-facing change), or `unavailable` (the change is visible and you could not
+  open it). The first two are the only honest answers when a browser exists.
 - Use CHANGES only for problems a visitor would actually hit that are in scope
   for the spec. Put matters of taste under Notes.
 - Start every finding with `[case <NNN>]` when an answer-key case describes the

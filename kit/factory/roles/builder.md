@@ -72,7 +72,9 @@ what is left to check.
 
   If `agent-browser` is not installed, use the browser tool your runtime gives
   you (Antigravity has a built-in browser) under the same rules. With no
-  browser at all, say so in your file and judge from the code.
+  browser at all, write `Browser: unavailable` in build.md, mark each criterion
+  you could only judge from the code as `[ ] not verified in a browser`, and
+  don't claim a visual or flow criterion is met.
 
 ## Commit
 
@@ -88,6 +90,7 @@ an entry for this one.
 
 ```markdown
 STATUS: READY
+Browser: driven | not needed | unavailable
 
 # Build: <spec title>
 

@@ -292,6 +292,14 @@ Read the first line of `build.md`.
    round is done only when every reviewer's `review-*.md` file exists in `round-<N>/`.
    Never resume the builder mid-round. If a reviewer finishes without writing
    its file, or writes a first line that isn't a verdict, stop and tell the user.
+   For `review-ux.md` and `review-ui.md`, run `python3 factory/findings.py --browser <file>`
+   first. `missing`: ask that reviewer once to add the `Browser:` line. `unavailable`:
+   a visible change was not looked at, so a PASS means nothing. Finish the round,
+   then don't go to Approve: set `stage: "needs-human"` and tell the user
+   `<reviewer> could not open a browser. Install agent-browser (or run in a tool with one), then say "re-run reviews"; or say "approve without a browser check" and I will record it as unverified.`
+   If they accept it, set `browser_unverified` to `true` in the metrics line and
+   tell the approver in its prompt. `re-run reviews` repeats this round's
+   reviewers without using a resume.
    For a `VERDICT: CHANGES` file, run `python3 factory/findings.py <file>`. If it
    lists unproven findings (no `Run:` and `Output:`, and no `Evidence:`), send that
    reviewer one message: `Give proof for each of these findings, or move it to Notes: <the lines>.`
@@ -353,14 +361,15 @@ Every run ends here, merged or not. This is where the factory learns.
 1. **Metrics.** Append one line to `factory/metrics.jsonl` (create it if
    missing):
    ```json
-   {"job":"003-rate-limiting","date":"2026-11-26","runtime":"claude-code","ended":"merged","rounds":2,"resumes":1,"reworks":0,"changes":{"security":1,"ux":0,"ui":0,"code":0},"questions":0,"escalated":false,"blocked":false,"applied":["002-ui-tokens"],"reviewer_tools":{"code":"antigravity"},"review_fallbacks":[],"unproven_findings":0}
+   {"job":"003-rate-limiting","date":"2026-11-26","runtime":"claude-code","ended":"merged","rounds":2,"resumes":1,"reworks":0,"changes":{"security":1,"ux":0,"ui":0,"code":0},"questions":0,"escalated":false,"blocked":false,"applied":["002-ui-tokens"],"reviewer_tools":{"code":"antigravity"},"review_fallbacks":[],"unproven_findings":0,"browser_unverified":false}
    ```
    `ended` is the final `stage`. `escalated` is true when `decision.md` starts
    with `ESCALATE`; `blocked` when `build.md` starts with `STATUS: BLOCKED`.
    `applied` lists every improvement whose `status:` is `applied` right now.
    `reviewer_tools` and `review_fallbacks` are copied from `job.json` (leave
    them out when empty). `unproven_findings` is how many findings you sent back
-   for proof this run (leave it out when 0).
+   for proof this run (leave it out when 0). `browser_unverified` is true only when
+   the user approved without a browser check (leave it out when false).
 2. **Coach.** Run `coach` with the prompt
    `Job folder: <repo>/factory/jobs/<job-id>/. Main checkout: <repo>. Base: <base>.`
    When it finishes, read `coach.md`, and add the case ids under its

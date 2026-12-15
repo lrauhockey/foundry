@@ -41,7 +41,9 @@ again, re-reading `build.md` and the round's reviews first.
   (`cd <worktree> && …`); you stay in the main checkout.
 - **Browser**: roles use `agent-browser`. Without it, use your tool's browser if
   it has one, on the role's port, without signing in or submitting forms. With
-  neither, the role says so and judges from the code.
+  neither, the role writes `Browser: unavailable`. For a visible change the
+  job then stops for you (install a browser, or approve without the check),
+  because a review that only read the diff proves nothing about the page.
 - **Permissions**: the job's worktree is a folder beside the repo, and jobs
   commit with git. If your tool blocks either, ask the user. Never turn off a
   sandbox or approval setting yourself.

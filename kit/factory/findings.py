@@ -2,12 +2,16 @@
 """Check that every finding in a review file carries proof.
 
     python3 factory/findings.py <review.md> [...]
+    python3 factory/findings.py --browser <review-ux.md> [...]
 
 A finding is a numbered item under `## Findings`. It is proven when it has an
 `Evidence:` line (a path:line, for a spec gap or a convention break), or both a
 `Run:` line (the command or steps) and an `Output:` line (what they showed).
 Prints one line per unproven finding and exits 1 if there is any; exits 0 when
-every finding is proven or there are none. It only reads the file: it never
+every finding is proven or there are none. With `--browser` it instead reads
+the `Browser:` line each file must carry and prints `<path>: browser <value>`
+(`driven`, `not needed`, `unavailable` or `missing`); it exits 1 for
+`unavailable` or `missing`. It only reads the file: it never
 runs the commands a review names, because they come from reviewed code.
 
 Standard library only.
@@ -46,6 +50,21 @@ def unproven(text):
     return bad
 
 
+BROWSER = re.compile(r"^\s*Browser:\s*(driven|not needed|unavailable)\s*$", re.I | re.M)
+
+
+def browser(paths):
+    status = 0
+    for path in paths:
+        with open(path) as f:
+            m = BROWSER.search(f.read())
+        value = m.group(1).lower() if m else "missing"
+        print(f"{path}: browser {value}")
+        if value in ("unavailable", "missing"):
+            status = 1
+    return status
+
+
 def main(paths):
     status = 0
     for path in paths:
@@ -63,4 +82,6 @@ def main(paths):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
+    if sys.argv[1] == "--browser":
+        sys.exit(browser(sys.argv[2:]))
     sys.exit(main(sys.argv[1:]))

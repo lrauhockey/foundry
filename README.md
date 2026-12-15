@@ -242,8 +242,10 @@ work to see the change.
    moves `dev` to prod. Commit `factory/`, `.claude/`, `.agents/`,
    `.opencode/commands/` and `.gitignore` on that branch. Only `factory/jobs/`
    is ignored. Improvements and answer-key cases are committed.
-3. Optional: install `agent-browser` for the browser checks.
-   Without a browser, the roles say so and judge from the code.
+3. Install `agent-browser` for the browser checks (Antigravity has one built
+   in). The UX and UI reviewers must open the page themselves. If a change is
+   visible and they have no browser, the job stops and asks you: install one,
+   or approve without the check, which is recorded as unverified.
 
 ### 4. Build a feature
 
