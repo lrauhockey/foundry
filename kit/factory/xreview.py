@@ -209,6 +209,9 @@ def main(argv):
 
     job = Path(args.job)
     short = args.role
+    if not (Path(args.job).resolve().parents[2] / "factory" / "roles" / f"{short}.md").is_file():
+        print(f"xreview: there is no role file factory/roles/{short}.md", file=sys.stderr)
+        return 2
     activity.log(job, short, args.tool, "start", f"round {args.round}, from another tool")
     try:
         verdict = review(args)

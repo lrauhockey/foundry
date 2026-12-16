@@ -7,6 +7,7 @@
 A finding is a numbered item under `## Findings`. It is proven when it has an
 `Evidence:` line (a path:line, for a spec gap or a convention break), or both a
 `Run:` line (the command or steps) and an `Output:` line (what they showed).
+Either may have its text on the next lines, such as a fenced block.
 Prints one line per unproven finding and exits 1 if there is any; exits 0 when
 every finding is proven or there are none. With `--browser` it instead reads
 the `Browser:` line each file must carry and prints `<path>: browser <value>`
@@ -20,7 +21,7 @@ import re
 import sys
 
 ITEM = re.compile(r"^\s*\d+\.\s")
-LINE = re.compile(r"^\s*(Run|Output|Evidence):\s*\S", re.I)
+LINE = re.compile(r"^\s*(Run|Output|Evidence):\s*(\S?)", re.I)
 
 
 def findings(text):
@@ -44,7 +45,12 @@ def findings(text):
 def unproven(text):
     bad = []
     for item in findings(text):
-        have = {m.group(1).lower() for line in item if (m := LINE.match(line))}
+        have = set()
+        for i, line in enumerate(item):
+            m = LINE.match(line)
+            # `Output:` may be followed by a fenced or indented block on the next lines.
+            if m and (m.group(2) or any(x.strip() for x in item[i + 1:i + 3])):
+                have.add(m.group(1).lower())
         if not ("evidence" in have or {"run", "output"} <= have):
             bad.append(item[0].strip())
     return bad

@@ -176,7 +176,7 @@ check "apply updates the project" 'grep -q -- "- more" "$app/factory/roles/revie
 kill "$web_pid"; web_pid=""
 
 # --- reviewers from another tool ------------------------------------------
-xr="$tmp/xr"; mkdir -p "$xr/bin" "$xr/factory/jobs/001-x" && cp "$here/kit/factory/xreview.py" "$here/kit/factory/activity.py" "$xr/factory/"
+xr="$tmp/xr"; mkdir -p "$xr/bin" "$xr/factory/jobs/001-x" && cp "$here/kit/factory/xreview.py" "$here/kit/factory/activity.py" "$xr/factory/" && mkdir -p "$xr/factory/roles" && : > "$xr/factory/roles/reviewer-code.md"
 git -C "$xr" init -q -b main && echo a > "$xr/a.txt" && g "$xr" add -A && g "$xr" commit -qm base
 cat > "$xr/bin/agy" <<'FAKE'
 #!/bin/sh
@@ -253,6 +253,11 @@ check "findings.py --browser fails on unavailable and missing" '[ "$code1" = 1 ]
 check "ux and ui reviews must carry a Browser line" 'grep -q "^Browser: driven" "$here/kit/factory/roles/reviewer-ux.md" && grep -q "^Browser: driven" "$here/kit/factory/roles/reviewer-ui.md" && grep -q "builder.s screenshots" "$here/kit/factory/roles/reviewer-ux.md"'
 check "playbook stops the job when a reviewer has no browser" 'grep -q "findings.py --browser" "$here/kit/factory/playbook.md" && grep -q "browser_unverified" "$here/kit/factory/playbook.md"'
 check "builder records its browser use" 'grep -q "^Browser: driven" "$here/kit/factory/roles/builder.md"'
+printf 'VERDICT: CHANGES\n\n## Findings\n1. [new] a.js:3 broken\n   Run: `grep -n x a.js`\n   Output:\n   ```\n   3:x\n   ```\n\n## Notes\nx\n' > "$tmp/fence.md"
+check "findings.py accepts Output in a block on the next lines" 'python3 "$here/kit/factory/findings.py" "$tmp/fence.md" | grep -q "0 unproven"'
+(cd "$xr" && PATH="$xr/bin:$PATH" python3 factory/xreview.py review antigravity "reviewer-code 14101" --worktree "$xr" --job "$xr/factory/jobs/001-x" --round 6 >/dev/null 2>"$tmp/xerr"); code=$?
+check "xreview refuses an unknown role without logging a start" '[ "$code" = 2 ] && grep -q "no role file" "$tmp/xerr" && ! grep -q "14101" "$xr/factory/jobs/001-x/activity.jsonl"'
+check "playbook re-runs another tool's reviewer for proof" 'grep -q "Rewrite it, giving each of these findings proof" "$here/kit/factory/playbook.md"'
 check "playbook sends unproven findings back" 'grep -q "findings.py" "$here/kit/factory/playbook.md"'
 check "builder reproduces a finding before fixing it" 'grep -q "Not reproduced" "$here/kit/factory/roles/builder.md"'
 check "principles ship, and builder and code reviewer read them" '[ "$(ls "$here/kit/factory/principles" | wc -l)" -ge 8 ] && grep -q "factory/principles" "$here/kit/factory/roles/builder.md" && grep -q "factory/principles" "$here/kit/factory/roles/reviewer-code.md"'
