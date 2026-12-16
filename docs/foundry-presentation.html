@@ -594,9 +594,24 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="card rise" style="--i:1"><p class="tag">enforcement</p><h3>Enforce, don’t just write down</h3><p class="small">Each answer-key case records how it is stopped: design, types, a check, a test, or only a note. A mistake that returns after being only a note is reported as never enforced.</p></div>
 <div class="card rise" style="--i:2"><p class="tag">principles</p><h3>Eight short principles</h3><p class="small">Smallest change, prove it works, fix root causes and five more. The builder applies them and the code reviewer checks them.</p></div>
 </div>
-<div class="strip rise" style="--i:3"><p>The spec-writer also runs a quick experiment instead of asking you, when a run can settle the question.</p></div>
+<div class="strip rise" style="--i:3"><p>The UX and UI reviewers must open the page themselves; with no browser the job stops and asks you. A check can also say “not applicable” (exit 3) instead of passing silently.</p></div>
 <div class="spacer"></div>
-<aside>These came from reading pstack (github.com/cursor/plugins, MIT), rewritten for Foundry’s loop. The factory never runs a command named in a review, because it comes from the code under review.</aside>
+<aside>The spec-writer also runs a quick experiment instead of asking you, when a run can settle the question. These came from reading pstack (github.com/cursor/plugins, MIT), rewritten for Foundry’s loop. The factory never runs a command named in a review, because it comes from the code under review.</aside>
+</section>
+<section id="seeded-test">
+<div class="head">
+<p class="eyebrow">Does the review work? · repeatable test</p>
+<h2>We broke it on purpose, and it found the bugs</h2>
+</div>
+<table class="grid" style="font-size:26px">
+<tr class="top"><th style="width:22%">Test</th><th style="width:48%">What happened</th><th style="width:30%">Result</th></tr>
+<tr><td>A. Four seeded bugs, review only</td><td>Missing login, loosened limit, unescaped text, button enabled too early</td><td>4 of 4 found, all with proof</td></tr>
+<tr><td>B. Clean feature with traps</td><td>One-rep-max column: special case, missing value, one place for the rule</td><td>Quiet pass in 1 round</td></tr>
+<tr><td>C. Bug only the page shows</td><td>Case-sensitive filter box; reviewers typed into it and showed rows vanish</td><td>Caught, fixed, new check written</td></tr>
+</table>
+<div class="strip rise" style="--i:3"><p>A review loop added about 13% to the cost of a clean job (3.58 to 4.04 on Claude Code’s counter; the second tool is billed apart).</p></div>
+<div class="spacer"></div>
+<aside>The tests also found three faults in the factory, now fixed: a review that judged a page it never opened, a proof check that failed a finding whose output was in a code block, and a check that passed when its target was missing. The procedure is in docs/GOLDEN-TEST.md; run it after setting up reviewers and after each update.</aside>
 </section>
 <section id="use" class="alt">
 <div class="head">

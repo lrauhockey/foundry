@@ -11,7 +11,9 @@ a coach proposes changes to the factory's own instructions, and an auditor
 grades the factory as a whole.
 
 What real runs have changed so far is in
-[docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md).
+[docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md). To check that its reviews catch
+real problems, with a repeatable seeded-bug test and the first results, see
+[docs/GOLDEN-TEST.md](docs/GOLDEN-TEST.md).
 
 It is built on the
 [zazencodes software factory](https://github.com/zazencodes/zazencodes-season-3/tree/main/src/software-factory-claude-code)
@@ -140,10 +142,15 @@ Three habits keep that honest:
 - **Enforce, don't just write down.** Each case records how the mistake is
   stopped (`enforced_by`: design, types, a `check:` command, a test, or only a
   note), strongest first. A mistake that comes back while it was only a note is
-  reported as never enforced, and the coach writes a stronger case.
+  reported as never enforced, and the coach writes a stronger case. A check
+  can exit 3 for "not applicable" (the code it guards is not on the base branch
+  yet); that is counted and shown, never as a pass.
 - **Principles.** `factory/principles/` holds eight short rules (smallest change,
   prove it works, fix root causes, and so on) that the builder applies and the
   code reviewer checks.
+- **Look at the page.** The UX and UI reviewers must open a visible change
+  themselves and write `Browser: driven`. With no browser they write
+  `unavailable` and the job stops for you, instead of passing on the diff.
 
 The spec-writer also runs a quick experiment instead of asking you, when a run
 can settle the question.
@@ -393,7 +400,7 @@ why, in `docs/IMPROVEMENTS.md`.
 
 ```
 install.sh, sync-back.sh, bin/foundry, web/, VERSION, repo-state.txt, tests/test-scripts.sh
-docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md, docs/WEB-UI.md, docs/TOOLS.md
+docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md, docs/WEB-UI.md, docs/TOOLS.md, docs/GOLDEN-TEST.md
 kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl

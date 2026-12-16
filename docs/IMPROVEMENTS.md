@@ -33,6 +33,26 @@ could have one proposal open at a time.
 | **Auditor.** Grades the factory itself, never reports it as finished, and can propose new agents and skills | Nothing judged the factory as a whole |
 | **Base branch and user stories.** Configurable base branch; backlog items can point to story files with `after:` dependencies | Repos with a dev branch; larger plans |
 
+## Version 3: a second tool, proof, and a test of the review
+
+Added after the first runs. What each answers:
+
+| Change | Answers |
+| --- | --- |
+| **Reviews in a second tool, with a chosen model, and review panels** | Reviewers sharing the builder's blind spots |
+| **Proven findings only.** A finding needs a command and its output, or a path and line | Findings that were guesses |
+| **Enforcement ladder.** Each case records `enforced_by`; a mistake that returns after being only a note is reported as never enforced | Cases that were only words |
+| **Browser rule.** `ux` and `ui` must open the page; with no browser the job stops | Reviews that judged a page from its diff |
+| **Not-applicable checks** (exit 3) | A check that passed because the code it guards wasn't there |
+
+The seeded-bug test ([GOLDEN-TEST.md](GOLDEN-TEST.md)) checks that this works.
+On a personal Flask app it found four of four seeded bugs, each with proof,
+stayed quiet on a clean feature, and caught a case-sensitive filter that no unit
+test covered. It also found three faults in the factory itself, fixed in 3.3.1
+to 3.3.3: a review judged a page it never opened, a proof check that failed
+a finding whose output was in a code block, and a check that passed when its
+target was missing.
+
 ## Rules the factory proposed
 
 Proposal numbers are the test repo's `factory/improvements/` records.
@@ -69,7 +89,7 @@ listed six.
 | The builder never saw most answer-key cases | Proposal 004, on trial |
 | The owner is stopped for decisions they always accept | Question gate added; proposal 005 waiting |
 | Real defects are parked in reviewer Notes and nothing tracks them | No proposal yet |
-| The security reviewer has never asked for a change: blind, or not needed here? | Unproven. Still true after job 019 |
+| The security reviewer has never asked for a change: blind, or not needed here? | Unproven in that repo. In a later seeded-bug test it found a missing login check and unescaped output with proof |
 | Learning is slow and its records are inconsistent (001 rejected but in effect) | Open |
 | No role owns documentation procedures | Proposals 003, 007 and 008 cover parts of it |
 
