@@ -177,7 +177,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 <repo>/factory/lessons-repo.md                learned rules for this repo
 <repo>/factory/metrics.jsonl                  finished runs and approvals (you write it)
 <repo>/factory/answer-key/cases/*.md          past mistakes, as tests (coach writes)
-<repo>/factory/answer-key/run.sh              runs the cases' check commands
+<repo>/factory/answer-key/run.sh              runs the cases' check commands (exit 3 = not applicable)
 <repo>/factory/.foundry/                      what was installed (`foundry` writes it; leave it alone)
 <repo>/factory/improvements/*.md              proposed and applied self-changes
 <repo>/factory/skills/*.md                    added skills

@@ -50,11 +50,15 @@ What the reviewer for `stage` looks for. For `manual` cases this is the test.
 - `stage` is the role that should have caught it first: usually the one that
   wrote the finding, or `spec` / `build` when the mistake started there.
 - `check` is a command run from the worktree root by
-  `factory/answer-key/run.sh`; exit code 0 means pass. Write one only when it
+  `factory/answer-key/run.sh`; exit code 0 means pass and exit code 3 means
+  "not applicable". Write one only when it
   holds for the whole repo from now on (for example: no hex colour literals in
   component files outside the theme file). Run it on the base branch (`base_branch` in
   `factory/config.json`, default `main`) yourself: it must
-  pass there today. If you can't write such a command, use `manual`.
+  pass there today. If the code it guards isn't on the base branch, exit 3 and
+  print why, only for that case (never `exit 0`: a rename or deletion would
+  then pass silently). If the base branch is the wrong one, fix `base_branch`
+  first. If you can't write such a command, use `manual`.
 - `enforced_by` says how the mistake is stopped, from strongest to weakest:
   `design` (the code is shaped so it can't happen), `types` (a type or schema
   refuses it), `check` (the `check:` command above), `test` (a test in the

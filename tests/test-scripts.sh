@@ -271,9 +271,12 @@ mkdir -p "$repo/src" && echo "a { color: #333 }" > "$repo/src/a.css"
 printf 'stage: ui\ncheck: ! grep -rqE "#[0-9a-fA-F]{3,6}" src\n' > "$cases/001-hex.md"
 printf 'stage: code\ncheck: test -d src\nenforced_by: check\n' > "$cases/002-src.md"
 printf 'stage: ux\ncheck: manual\n' > "$cases/003-manual.md"
+printf 'stage: code\ncheck: echo "no widget yet"; exit 3\nenforced_by: check\n' > "$cases/004-na.md"
 "$repo/factory/answer-key/run.sh" "$repo" > "$tmp/out6" 2>&1
 check "run.sh fails on a failing case" '[ $? -ne 0 ]'
-check "run.sh reports counts" 'grep -q "2 run, 1 failed, 1 manual" "$tmp/out6"'
+check "run.sh reports counts" 'grep -q "2 run, 1 failed, 1 manual, 1 not applicable" "$tmp/out6"'
+check "run.sh shows a not-applicable case, not a pass" 'grep -q "^N/A  004-na: no widget yet" "$tmp/out6" && ! grep -q "PASS 004-na" "$tmp/out6"'
+check "coach rules explain exit 3" 'grep -q "exit code 3" "$here/kit/factory/roles/coach.md" && grep -q "never .exit 0." "$here/kit/factory/roles/coach.md"'
 rm "$repo/src/a.css"
 check "run.sh passes when fixed" '"$repo/factory/answer-key/run.sh" "$repo" > /dev/null'
 

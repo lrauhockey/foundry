@@ -40,7 +40,8 @@ mode that rewrites files, such as `--fix`.
 
 Then run the answer key against the worktree:
 `<repo>/factory/answer-key/run.sh <worktree>`. Any FAIL is a failing check.
-List it under Checks with the case id.
+List it under Checks with the case id. `N/A` is not a failure: say how many were
+not applicable.
 
 ## What to look for
 
