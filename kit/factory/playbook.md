@@ -51,7 +51,7 @@ ports. `improvement_level` (1, 2 or 3) sets what happens after the coach runs.
 of the factory itself. `review_tool` (default `same`) and `reviewers` (default
 none) pick the tool each reviewer runs in, and may name a model and a panel;
 see **Reviewers from another tool**. `role_models` (default none) picks a model
-for roles that run in your own tool; see **Models**.
+for roles that run in your own tool; see `factory/playbook-xreview.md`.
 
 Every role reads `AGENTS.md` (or `CLAUDE.md`) for the repo's setup, dev
 server, validation commands and conventions. Nothing repo-specific lives in
@@ -76,61 +76,11 @@ The factory can grow. At the start of a job, and again after a resume, look for:
 
 ## Reviewers from another tool
 
-A reviewer only reads the worktree and writes one review file, so it can run in
-a different coding tool than the one building. `review_tool` is the tool for
-every reviewer (`same` means this session's own tool); `reviewers` overrides it
-per reviewer by short name, for example `{"code": "antigravity"}`. A reviewer
-not mentioned runs in your own tool.
-
-A tool may carry a model, as `tool:model`, such as `antigravity:gemini-4-neon-high`;
-without one the tool uses its own default. A reviewer may also name a **panel**,
-a list of tools, such as `{"code": ["claude-code", "antigravity:gemini-4-neon-high"]}`.
-Every member reviews the same change alone, and all of their reviews count.
-
-For a reviewer (or panel member) set to another tool, instead of running the
-role yourself, run:
-
-```bash
-python3 factory/xreview.py review <tool[:model]> reviewer-<name> --worktree <worktree> \
-  --job <repo>/factory/jobs/<job-id> --round N --base <base> [--port <port>] [--name <tool>]
-```
-
-(run from `<repo>`; add `--extra "<skills sentence>"` if the role names skills).
-It starts that tool's CLI in the worktree, saves its review as the usual
-`round-N/review-<name>.md` and prints the verdict. Run these alongside the
-other reviewers, then treat the file exactly like any other.
-
-**A panel.** Treat each member as its own reviewer. The member that runs in
-your own tool (`same` or your own tool's id) writes `review-<name>.md` as
-usual. Every other member runs through `xreview.py` with `--name <tool>` and
-writes `review-<name>-<tool>.md`. In `job.json` each member is its own key in
-`reviews`, `changes` and `reviewer_tools`: `<name>` for the first and
-`<name>@<tool>` for the rest. The round waits for every member's file. A
-reviewer is CHANGES if any member returned CHANGES; the builder reads every
-file. A finding two members raise independently is stronger evidence: say so
-when you resume the builder.
-
-**If it exits non-zero** (not installed, not signed in, timed out, no verdict,
-no way to choose that model, or it changed the worktree), do not skip the review
-and do not pass it. Run that reviewer (or that panel member) yourself, in your own
-tool, as usual, then:
-
-- append the reviewer's key (`code`, or `code@antigravity`) to `review_fallbacks` in `job.json`,
-- log it: `python3 factory/activity.py <job folder> reviewer-<name> <your tool> fallback "<reason>"`,
-- tell the user, in one line, which reviewer fell back and why.
-
-The reviewing tool for each reviewer is recorded in `reviewer_tools` in
-`job.json` (a fallback records your own tool).
-
-## Models
-
-Each role runs on its tool's default model unless you choose otherwise.
-`role_models` in `factory/config.json` maps a role to a model, for example
-`{"builder": "opus", "reviewer-ux": "sonnet"}`. Only Claude Code can honour it:
-when you start that role, pass the model to the subagent, which overrides the
-model in `.claude/agents/`. In any other tool, ignore `role_models`, and tell the
-user once, in one line, that it only applies in Claude Code. A reviewer sent to
-another tool takes its model from its `tool:model`, not from `role_models`.
+Read `factory/playbook-xreview.md` when `review_tool` or `reviewers` names
+another tool, when `role_models` is set, and for `/factory tools` and
+`/factory models`. It has the `xreview.py` command, panels, model choice, the
+fallback to your own tool and the `review_fallbacks` record. With none of those
+set, every reviewer runs in your own tool and you do not need it.
 
 ## Activity log
 
@@ -189,6 +139,8 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 <repo>/factory/config.json                    runtime, improvement_level, max_resumes, port_base, review_tool, reviewers, role_models
 <repo>/factory/xreview.py, activity.py        run a reviewer in another tool; the activity log
 <repo>/factory/findings.py                    checks each finding in a review carries proof
+<repo>/factory/playbook-xreview.md             second-tool reviewers, models (read only when needed)
+<repo>/factory/playbook-improve.md            /factory improve, apply, revert (read only when needed)
 <repo>/factory/principles/*.md                short engineering rules the builder and code reviewer apply
 <repo>/factory/runtimes/<tool>.md             how each tool runs the roles
 <repo>/factory/backlog.md                     queue for /factory next
@@ -408,7 +360,7 @@ Every run ends here, merged or not. This is where the factory learns.
      approve <id>` (or `reject`, `revert`) acts on it.
    - **3**: first revert each `revert-proposed` improvement with **Improve:
      revert**. Then, if no applied improvement is waiting to be judged, apply
-     the oldest `proposed` one with **Improve: apply**. Skip any whose
+     the oldest `proposed` one with **Improve: apply** (in `factory/playbook-improve.md`). Skip any whose
      `target:` is protected: `factory/roles/approver.md`, `factory/roles/coach.md`,
      `factory/roles/auditor.md`, `factory/config.json`, `factory/playbook.md` or anything under
      `factory/answer-key/`. Protected targets wait for the human as at level 2.
@@ -425,31 +377,6 @@ Run `auditor` with the prompt `Main checkout: <repo>.` When it finishes, check i
 wrote a new file in `factory/audits/`, append
 `{"event":"audit","date":"2026-11-26","job":"<newest job id>"}` to
 `metrics.jsonl`, and tell the user its open weaknesses and proposals.
-
-## /factory tools
-
-Run `python3 factory/xreview.py tools` and show the user its output: which
-coding-tool CLIs are installed here. With `--probe` it also asks each to answer
-`OK` (slow, uses each account). Then say which tool each reviewer will use
-under the current `review_tool` and `reviewers`, and how to change it in
-`factory/config.json`. Change nothing yourself.
-
-## /factory models
-
-Show, and only if the user asks, change which model each role uses.
-
-1. Read `factory/config.json`. For each role (`spec-writer`, `builder`,
-   `reviewer-security`, `reviewer-ux`, `reviewer-ui`, `reviewer-code`,
-   `approver`, `coach`, `auditor`) say the tool and model it will use: a reviewer
-   from `reviewers` / `review_tool` runs in that tool and model, a role in
-   `role_models` runs on that model (Claude Code only), anything else uses your
-   tool's default.
-2. Run `python3 factory/xreview.py models` and show which models each installed
-   tool can name (Antigravity lists its own; for the others the user names one).
-3. To change something, the user says what. Check the name against that list
-   (never invent a model name), then edit `factory/config.json`:
-   `role_models`, or a `tool:model` in `reviewers` or `review_tool`. Show the
-   change. Don't commit it.
 
 ## /factory audit
 
@@ -543,67 +470,10 @@ cut off, so run it again from the top. Then, by `stage`:
 
 ## /factory improve
 
-The factory's changes to itself. Each improvement is one file in
-`factory/improvements/` with a `status:` line: `note`, `drafted`, `proposed`,
-`applied`, `rejected`, `revert-proposed` or `reverted`.
-
-- **`/factory improve`**: list improvements that are `proposed` or
-  `revert-proposed` with their `target:` or `adds:`, `scope:` and `## Why`, then the last
-  five `applied` ones with their `## Result` if any.
-- **`/factory improve approve <id>`**: **Improve: apply**.
-- **`/factory improve reject <id>`**: set `status: rejected`, then
-  **Improve: commit** with message `factory: reject improvement <id>`.
-- **`/factory improve revert <id>`**: **Improve: revert**.
-- **`/factory improve note "<text>"`** (level 1, or any level): write
-  `factory/improvements/<NNN>-note.md` with `status: note`, `source: human`
-  and the text verbatim under `## Note`. Run `coach` with the prompt
-  `Main checkout: <repo>. Human note: improvements/<NNN>-note.md.` It drafts a
-  proposal from it. The human asked for this change, so **Improve: apply** the
-  new proposal straight away and show the user what changed.
-
-`<id>` is the improvement's number or file name.
-
-### Improve: apply
-
-Only one applied improvement may be waiting to be judged (`status: applied` and
-no `## Result`), so each result can be traced to one change. If another is
-waiting, name it, leave this one queued and stop. A human note's proposal is
-the exception: apply it anyway.
-
-1. Read the improvement. Its `## Change` names a `### Replace` block (exact
-   text that must occur once in `target:`) and a `### With` block. With no
-   Replace block, append the With text to the end of the target.
-   If the Replace text doesn't occur exactly once, set nothing, tell the user
-   the proposal no longer applies, and stop.
-   A proposal with `kind: new-lesson`, `new-agent` or `new-skill` has
-   `### New file: <path>` blocks instead. Each path must also be an `adds:` line, sit in
-   `factory/lessons/`, `factory/roles/`, `factory/skills/` or `.claude/agents/`,
-   and not exist yet;
-   otherwise change nothing, tell the user, and stop.
-2. Make the edit to the target, or create every new file. Set `status: applied` and `applied_after:` to
-   the job id of the newest run line (one without `event`) in `metrics.jsonl`.
-3. **Improve: commit** with message `factory: improvement <id>`.
-
-### Improve: revert
-
-Apply the change the other way round: replace the With text with the Replace
-text (or delete the appended With text). For a new lesson, agent or skill, delete
-the files in its `adds:` lines. An old record may target `factory/lessons.md`,
-which is now one file per rule: delete the file in `factory/lessons/` that holds
-its With text. Set `status: reverted`, then
-**Improve: commit** with message `factory: revert improvement <id>`.
-
-### Improve: commit
-
-The main checkout must be on `<base>`. Commit only the target file (or every
-`adds:` file) and the improvement file, by explicit path:
-`git add -- <target> <improvement file> && git commit -m "<message>" -- <target> <improvement file>`
-(for a human note, add the note file too). Never commit
-anything else, and never push. If not on `<base>`, make no commit and tell the
-user which files changed.
-
-Improvements with `scope: kit` also belong in the factory template. Remind the
-user that `sync-back.sh <this repo>`, run from the template, copies them back.
+Read `factory/playbook-improve.md` for `/factory improve` and for
+**Improve: apply**, **Improve: revert** and **Improve: commit**, which **Run
+ends** also uses. It holds the improvement statuses and the steps for applying,
+reverting and committing one.
 
 ## Reporting
 

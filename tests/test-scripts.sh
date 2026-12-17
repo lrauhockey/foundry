@@ -22,6 +22,7 @@ git -C "$repo" add . && git -C "$repo" -c user.email=t@t -c user.name=t commit -
 "$here/install.sh" "$repo" > "$tmp/out1" 2>&1
 check "install succeeds" '[ $? -eq 0 ]'
 check "playbook installed" '[ -f "$repo/factory/playbook.md" ]'
+check "on-demand playbook parts installed" '[ -f "$repo/factory/playbook-xreview.md" ] && [ -f "$repo/factory/playbook-improve.md" ]'
 check "claude skill installed" '[ -f "$repo/.claude/skills/factory/SKILL.md" ]'
 check "shared skill installed" '[ -f "$repo/.agents/skills/factory/SKILL.md" ]'
 # Some tools read both folders, so which one they pick must not matter.
@@ -263,12 +264,14 @@ check "docs reviewer asks for proof and has its own lane" 'grep -q "Run:" "$here
 check "builder updates docs and code reviewer defers to docs" 'grep -q "^## Docs" "$here/kit/factory/roles/builder.md" && grep -q "reviewer-docs" "$here/kit/factory/roles/reviewer-code.md"'
 check "playbook guards the context and can resume a job" 'grep -q "^## Context" "$here/kit/factory/playbook.md" && grep -q "^## /factory resume <job-id>" "$here/kit/factory/playbook.md" && grep -q "resume <job-id>" "$here/kit/.claude/skills/factory/SKILL.md"'
 check "roles search before they open" '(for r in builder reviewer-security reviewer-ux reviewer-ui reviewer-code reviewer-docs; do grep -q "Search before you open" "$here/kit/factory/roles/$r.md" || exit 1; done)'
+check "playbook points to its on-demand parts, which exist" 'grep -q "factory/playbook-xreview.md" "$here/kit/factory/playbook.md" && grep -q "factory/playbook-improve.md" "$here/kit/factory/playbook.md" && grep -q "^### Improve: apply" "$here/kit/factory/playbook-improve.md" && grep -q "xreview.py review" "$here/kit/factory/playbook-xreview.md"'
+check "the split playbook is shorter and loses no section" '[ "$(wc -l < "$here/kit/factory/playbook.md")" -lt 520 ] && for h in "## Context" "## Question gate" "### Question gate" "### Review round N" "### Merge" "### Run ends" "## Extra roles and skills"; do grep -q "$h" "$here/kit/factory/playbook.md" || exit 1; done'
 check "playbook sends unproven findings back" 'grep -q "findings.py" "$here/kit/factory/playbook.md"'
 check "builder reproduces a finding before fixing it" 'grep -q "Not reproduced" "$here/kit/factory/roles/builder.md"'
 check "principles ship, and builder and code reviewer read them" '[ "$(ls "$here/kit/factory/principles" | wc -l)" -ge 8 ] && grep -q "factory/principles" "$here/kit/factory/roles/builder.md" && grep -q "factory/principles" "$here/kit/factory/roles/reviewer-code.md"'
 check "spec-writer settles questions by running something first" 'grep -q "running something settles it" "$here/kit/factory/roles/spec-writer.md"'
 check "coach grades how each case is enforced" 'grep -q "enforced_by" "$here/kit/factory/roles/coach.md" && grep -q "never enforced" "$here/kit/factory/roles/coach.md" && grep -q "enforced_by" "$here/kit/factory/roles/auditor.md"'
-check "playbook has /factory models and role_models" 'grep -q "## /factory models" "$here/kit/factory/playbook.md" && grep -q "\"role_models\"" "$here/kit/factory/config.json"'
+check "playbook has /factory models and role_models" 'grep -q "## /factory models" "$here/kit/factory/playbook-xreview.md" && grep -q "\"role_models\"" "$here/kit/factory/config.json"'
 
 # --- answer key -----------------------------------------------------------
 cases="$repo/factory/answer-key/cases"

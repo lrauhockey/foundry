@@ -1,0 +1,68 @@
+# Improvements: `/factory improve`, apply, revert and commit
+
+Read from `factory/playbook.md`, which sends you here only when it is needed.
+
+## /factory improve
+
+The factory's changes to itself. Each improvement is one file in
+`factory/improvements/` with a `status:` line: `note`, `drafted`, `proposed`,
+`applied`, `rejected`, `revert-proposed` or `reverted`.
+
+- **`/factory improve`**: list improvements that are `proposed` or
+  `revert-proposed` with their `target:` or `adds:`, `scope:` and `## Why`, then the last
+  five `applied` ones with their `## Result` if any.
+- **`/factory improve approve <id>`**: **Improve: apply**.
+- **`/factory improve reject <id>`**: set `status: rejected`, then
+  **Improve: commit** with message `factory: reject improvement <id>`.
+- **`/factory improve revert <id>`**: **Improve: revert**.
+- **`/factory improve note "<text>"`** (level 1, or any level): write
+  `factory/improvements/<NNN>-note.md` with `status: note`, `source: human`
+  and the text verbatim under `## Note`. Run `coach` with the prompt
+  `Main checkout: <repo>. Human note: improvements/<NNN>-note.md.` It drafts a
+  proposal from it. The human asked for this change, so **Improve: apply** the
+  new proposal straight away and show the user what changed.
+
+`<id>` is the improvement's number or file name.
+
+### Improve: apply
+
+Only one applied improvement may be waiting to be judged (`status: applied` and
+no `## Result`), so each result can be traced to one change. If another is
+waiting, name it, leave this one queued and stop. A human note's proposal is
+the exception: apply it anyway.
+
+1. Read the improvement. Its `## Change` names a `### Replace` block (exact
+   text that must occur once in `target:`) and a `### With` block. With no
+   Replace block, append the With text to the end of the target.
+   If the Replace text doesn't occur exactly once, set nothing, tell the user
+   the proposal no longer applies, and stop.
+   A proposal with `kind: new-lesson`, `new-agent` or `new-skill` has
+   `### New file: <path>` blocks instead. Each path must also be an `adds:` line, sit in
+   `factory/lessons/`, `factory/roles/`, `factory/skills/` or `.claude/agents/`,
+   and not exist yet;
+   otherwise change nothing, tell the user, and stop.
+2. Make the edit to the target, or create every new file. Set `status: applied` and `applied_after:` to
+   the job id of the newest run line (one without `event`) in `metrics.jsonl`.
+3. **Improve: commit** with message `factory: improvement <id>`.
+
+### Improve: revert
+
+Apply the change the other way round: replace the With text with the Replace
+text (or delete the appended With text). For a new lesson, agent or skill, delete
+the files in its `adds:` lines. An old record may target `factory/lessons.md`,
+which is now one file per rule: delete the file in `factory/lessons/` that holds
+its With text. Set `status: reverted`, then
+**Improve: commit** with message `factory: revert improvement <id>`.
+
+### Improve: commit
+
+The main checkout must be on `<base>`. Commit only the target file (or every
+`adds:` file) and the improvement file, by explicit path:
+`git add -- <target> <improvement file> && git commit -m "<message>" -- <target> <improvement file>`
+(for a human note, add the note file too). Never commit
+anything else, and never push. If not on `<base>`, make no commit and tell the
+user which files changed.
+
+Improvements with `scope: kit` also belong in the factory template. Remind the
+user that `sync-back.sh <this repo>`, run from the template, copies them back.
+

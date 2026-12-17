@@ -5,8 +5,9 @@ description: Run the self-improving software factory. Use when the user types /f
 
 # Factory
 
-Read `factory/playbook.md` in full and follow it. It is the factory's single
-source of truth and the coach may have changed it since your last run, so
+Read `factory/playbook.md` in full and follow it. It tells you when to read
+`factory/playbook-xreview.md` and `factory/playbook-improve.md`; read those only
+then. It is the factory's single source of truth and the coach may have changed it since your last run, so
 never work from memory. This file only finds how your tool carries it out.
 
 1. **Which tool are you?** If `runtime` in `factory/config.json` is set to
