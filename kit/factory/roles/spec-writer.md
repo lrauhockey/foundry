@@ -26,6 +26,12 @@ job doesn't repeat it.
 3. The code the feature touches, in the worktree. Find the real files and
    components; don't guess at names.
 
+## Never ask to continue
+
+Don't ask the user to confirm that you may go ahead. The Questions section is
+only for what needs them (see below); everything else is a Decision or an
+Assumption you record and keep going.
+
 ## User stories
 
 When the feature request names a story file (`story: <path>`), read that file in

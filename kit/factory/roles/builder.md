@@ -62,6 +62,13 @@ Never copy long output into your file: quote the few lines that matter.
   defaults or extras the spec doesn't ask for.
 - Use the toolchain versions and commands AGENTS.md gives.
 
+## Never ask to continue
+
+Don't stop to ask whether to carry on or which of two reasonable ways to go.
+Pick the simpler one that meets the spec, record the choice in `build.md`, and
+continue. Stop only with `STATUS: BLOCKED` when the spec contradicts itself,
+needs a decision only a human can make, or the environment fails.
+
 ## Docs
 
 When the change adds, renames or removes something a user or teammate would

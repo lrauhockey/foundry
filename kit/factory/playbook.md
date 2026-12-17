@@ -97,6 +97,23 @@ For reviewers use `end PASS` or `end CHANGES`. If you stop a role for
 a failure, log `fail "<reason>"`. Don't log a reviewer you send to another tool: `xreview.py` logs it itself. A logging
 command that fails must never stop the job.
 
+## When you may stop
+
+Foundry does not stop to ask whether to continue. A job runs to the end unless
+it reaches one of these, and only these:
+
+- the **Question gate** (a decision only the user can make);
+- a setup step, merge or worktree step that fails;
+- `STATUS: BLOCKED` from the builder, or `ESCALATE` from the approver, or review
+  rounds used up;
+- a reviewer that fails twice, or that has no browser for a visible change;
+- an improvement waiting for approval at level 2, or a story file not yet
+  committed for `/factory next`.
+
+Everything else, such as which of two reasonable options to take, whether to
+re-run something, or whether to carry on, you decide: take the recommended
+option, and say which in the one-line report. Never ask "should I continue?".
+
 ## Context
 
 A job runs for tens of minutes and every role report passes through your
@@ -264,7 +281,8 @@ Read the first line of `build.md`.
    `job.json` straight away and add 1 to its `changes` count on CHANGES. The
    round is done only when every reviewer's `review-*.md` file exists in `round-<N>/`.
    Never resume the builder mid-round. If a reviewer finishes without writing
-   its file, or writes a first line that isn't a verdict, stop and tell the user.
+   its file, or writes a first line that isn't a verdict, run it once more with
+   the same prompt; if it fails again, stop and tell the user.
    For `review-ux.md` and `review-ui.md`, run `python3 factory/findings.py --browser <file>`
    first. `missing`: ask that reviewer once to add the `Browser:` line. `unavailable`:
    a visible change was not looked at, so a PASS means nothing. Finish the round,

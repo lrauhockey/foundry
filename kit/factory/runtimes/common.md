@@ -48,6 +48,12 @@ again, re-reading `build.md` and the round's reviews first.
   commit with git. If your tool blocks either, ask the user. Never turn off a
   sandbox or approval setting yourself.
 
+## Never ask to continue
+
+Don't end a turn with "should I continue?" or "want me to…?". If the playbook
+doesn't list a stop for this step (**When you may stop**), take the recommended
+path and go on. A role that can't ask the user records its choice in its file.
+
 ## Models
 
 `role_models` in `factory/config.json` picks a model per role, but only Claude
