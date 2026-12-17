@@ -45,6 +45,17 @@ Added after the first runs. What each answers:
 | **Browser rule.** `ux` and `ui` must open the page; with no browser the job stops | Reviews that judged a page from its diff |
 | **Not-applicable checks** (exit 3) | A check that passed because the code it guards wasn't there |
 
+Then, from comparing the factory with other published workflows (3.4):
+
+| Change | Answers |
+| --- | --- |
+| **Docs reviewer** (an extra reviewer) | Documentation that nobody owned; docs findings had caused an escalation |
+| **Ship notes** from the approver | A hand-off the orchestrator had to improvise after a merge |
+| **Premise check** in the builder | A finding that survives a fix being fixed by a third guess |
+| **Context guard, `/factory resume`, a shorter playbook** | Long jobs with no rule for context, and no way to continue after a stop |
+| **Only listed stops** | A job pausing to ask whether to go on |
+| **`/factory plan`** | Big goals the user had to split into stories by hand |
+
 The seeded-bug test ([GOLDEN-TEST.md](GOLDEN-TEST.md)) checks that this works.
 On a personal Flask app it found four of four seeded bugs, each with proof,
 stayed quiet on a clean feature, and caught a case-sensitive filter that no unit

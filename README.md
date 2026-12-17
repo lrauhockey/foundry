@@ -4,9 +4,9 @@ A feature factory for Claude Code, Codex, GitHub Copilot, Antigravity, Grok
 Build and OpenCode that gets better after every feature it ships. First it
 [assesses your repo](#2-assess-the-repo). Then you give it a one-line feature or
 a user story. It writes a spec, asks you anything only you can decide, builds it
-in its own git worktree, puts it through four reviews (security, UX, UI and
-code), approves it, and merges it into your local base branch (`main` by
-default). Then it **learns**: each mistake from a run becomes a permanent test,
+in its own git worktree, puts it through five reviews (security, UX, UI, code
+and docs), approves it, and merges it into your local base branch (`main` by
+default), with notes on how to see and ship it. Then it **learns**: each mistake from a run becomes a permanent test,
 a coach proposes changes to the factory's own instructions, and an auditor
 grades the factory as a whole.
 
@@ -41,11 +41,12 @@ The factory detects which tool it is in, or you can set `runtime` in
 
 | Step | Who | What happens |
 | --- | --- | --- |
+| Plan (optional) | `planner` | `/factory plan <goal>` splits a big goal into ordered user stories and backlog lines. Nothing is built |
 | Spec | `spec-writer` | Writes requirements, testable acceptance criteria and any questions for you |
 | Questions | you | Only when there are some: the job pauses until `/factory answer` |
 | Build | `builder` | Builds on `factory/<job-id>` in its own worktree and records evidence for each criterion |
-| Review | four reviewers | Security, UX, UI and code, plus any reviewer the factory has added. `CHANGES` sends it back to the builder, at most `max_resumes` times |
-| Approve | `approver` | Merges, or escalates to you with the reason |
+| Review | five reviewers | Security, UX, UI, code and docs, plus any reviewer the factory has added. `CHANGES` sends it back to the builder, at most `max_resumes` times. Delete `factory/roles/reviewer-docs.md` to turn the docs review off |
+| Approve | `approver` | Merges, or escalates to you with the reason. A merge comes with **ship notes**: what to restart, what to open, how this repo promotes, what to watch |
 | Learn | `coach`, sometimes `auditor` | Records metrics, writes answer-key cases, judges the change on trial, proposes changes |
 
 A job ends `merged` or `needs-human`. For the second, use `/factory approve` or
@@ -67,7 +68,7 @@ built the code. Say Claude Code builds and Antigravity reviews the code:
    "reviewers": { "code": "antigravity" }
    ```
 
-   `code` is the reviewer's short name; the others are `security`, `ux` and `ui`.
+   `code` is the reviewer's short name; the others are `security`, `ux`, `ui` and `docs`.
    To send all of them, use `"review_tool": "antigravity"` instead.
 4. **Run `/factory` as usual**, in the building tool. When the code review
    comes, the factory runs `agy` in the job's worktree, read-only, and saves its
@@ -114,7 +115,7 @@ The video's four steps, applied to the factory:
 | Step | In the factory |
 | --- | --- |
 | **1. Generator** does the task | `spec-writer` and `builder` |
-| **2. Verifier** grades it against an **answer key** | four reviewers and the `approver`, plus `factory/answer-key/`: every past mistake is a case they must check, and cases with a `check:` command run automatically (`answer-key/run.sh`) |
+| **2. Verifier** grades it against an **answer key** | five reviewers and the `approver`, plus `factory/answer-key/`: every past mistake is a case they must check, and cases with a `check:` command run automatically (`answer-key/run.sh`) |
 | **3. Coach** proposes changes, one on trial at a time | `coach` runs after every run. It writes new answer-key cases, judges the applied improvement (kept if the mistakes it targets stop recurring), and proposes at most one new change per run in `factory/improvements/` |
 | **4. Pick your level** | `improvement_level` in `factory/config.json` |
 
@@ -152,17 +153,29 @@ Three habits keep that honest:
   themselves and write `Browser: driven`. With no browser they write
   `unavailable` and the job stops for you, instead of passing on the diff.
 
+- **Question the premise.** If a finding survives a fix, the builder doesn't try
+  a third guess: it writes a `## Premise check` (what it assumed, an experiment
+  that tests it, the result) and fixes the cause that points to.
+- **Never block on you.** The playbook lists the only places a job stops: a
+  question only you can answer, a failed step, a block or escalation, a reviewer
+  that fails twice or has no browser, and an improvement waiting for approval.
+  Anything else takes the recommended path and says which.
+- **Keep the context small.** The orchestrator reads only what it must, and
+  `/factory resume <job-id>` continues a job from `job.json` in a new session. The
+  rarely used playbook parts (second-tool reviewers, improvements) load only
+  when needed.
+
 The spec-writer also runs a quick experiment instead of asking you, when a run
 can settle the question.
 
 ```
-feature → spec → build → [security · ux · ui · code] → approve → merge
-            │      ▲              │ CHANGES                  │ ESCALATE → you
-            ▼      └──────────────┘                          ▼
-        questions                                 run ends: metrics → coach
-        → you                                       ├─ answer-key cases (always)
-                                                    ├─ judge the change on trial
-                                                    └─ a proposal → level 1/2/3
+feature → spec → build → [security · ux · ui · code · docs] → approve → merge
+            │      ▲              │ CHANGES                         │ ESCALATE → you
+            ▼      └──────────────┘                                 ▼
+        questions                                        run ends: metrics → coach
+        → you                                              ├─ answer-key cases (always)
+                                                           ├─ judge the change on trial
+                                                           └─ a proposal → level 1/2/3
 ```
 
 ## It audits itself
@@ -350,11 +363,13 @@ In any [supported tool](#supported-tools), from the repo root:
 ```
 /assess [directory]                             score how ready a repo is
 /factory add a footer with the current year     build one feature
+/factory plan <goal>                            split a big goal into stories and backlog lines
 /factory next                                   build the next ready item in factory/backlog.md
                                                 (user stories live in factory/stories/)
 /factory answer <job-id> <answers>              answer the spec's questions; the job continues
 /factory approve <job-id>                       merge a job that is waiting for you
 /factory rework <job-id> <note>                 send it back with your note
+/factory resume <job-id>                        continue a job from where job.json says it is
 /factory audit                                  grade the factory itself and propose changes
 /factory improve                                list proposals and recent results
 /factory improve approve|reject|revert <id>
@@ -405,7 +420,7 @@ kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
              skills/  audits/  runtimes/  xreview.py  activity.py  findings.py
-             principles/
+             principles/  playbook-xreview.md  playbook-improve.md
              backlog.md  dashboard.html  assess.md
   .claude/   skills/{factory,assess}/SKILL.md  agents/*.md
   .agents/   skills/{factory,assess}/SKILL.md
@@ -423,6 +438,9 @@ python3 tests/test_web.py
 
 ## Credits
 
-Proven findings, review panels, the enforcement ladder and the principles were
+Proven findings, review panels, the enforcement ladder, the principles, the
+premise check, never blocking on the human and keeping the context small were
 inspired by [pstack](https://github.com/cursor/plugins/tree/main/pstack) by
-poteto (MIT). Foundry's versions are written fresh for this loop.
+poteto (MIT), and by poteto's published rules. Foundry's versions are written
+fresh for this loop. The docs reviewer, the planner and the ship notes came from
+comparing Foundry with a published builder-team workflow.

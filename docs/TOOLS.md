@@ -98,7 +98,7 @@ Set it in `factory/config.json`:
 | Key | Meaning |
 | --- | --- |
 | `review_tool` | The tool for every reviewer. `same` (default) is the tool running the job |
-| `reviewers` | Per reviewer, by short name (`security`, `ux`, `ui`, `code`, or one the factory added). Wins over `review_tool` |
+| `reviewers` | Per reviewer, by short name (`security`, `ux`, `ui`, `code`, `docs`, or one the factory added). Wins over `review_tool` |
 
 Tool names are the same as for `runtime`. A reviewer not listed runs in the
 building tool. The commonest setup is the one above: build in Claude Code, have
