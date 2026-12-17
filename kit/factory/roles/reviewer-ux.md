@@ -20,6 +20,9 @@ If it happens again, that is a Finding and the verdict is CHANGES.
 
 ## Read
 
+Search before you open, and read a whole file only where the diff isn't enough.
+Never copy long output into your file: quote the few lines that matter.
+
 1. `AGENTS.md` (or `CLAUDE.md`), plus any doc it says to read for the area the
    branch touches.
 2. `<job folder>/spec.md` and `<job folder>/build.md`.

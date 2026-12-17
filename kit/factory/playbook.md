@@ -146,6 +146,25 @@ For reviewers use `end PASS` or `end CHANGES`. If you stop a role for
 a failure, log `fail "<reason>"`. Don't log a reviewer you send to another tool: `xreview.py` logs it itself. A logging
 command that fails must never stop the job.
 
+## Context
+
+A job runs for tens of minutes and every role report passes through your
+session, so keep your own context small and the job resumable.
+
+- Give roles paths and let them read; never paste a spec, build or review file
+  into a prompt or into your own reply.
+- Read only the first line of a review file (and its `Browser:` line) until you
+  must decide or resume the builder. Read a whole file only then.
+- Quote at most a few lines of any role's output to the user.
+- Write `job.json` the moment a stage changes, before you start the next one, so
+  a fresh session can pick up from it (**/factory resume**).
+- If your session warns that it is near its limit, finish the stage you are in,
+  make sure `job.json` is current, and tell the user: `/factory resume <job-id>`
+  in a new session continues from here. Never start a role you cannot see
+  finish.
+- Roles do the same: they search before opening, read whole files only where
+  the diff isn't enough, and never copy long output into their file.
+
 ## Parallel jobs
 
 Every job runs in its own git worktree on its own branch, so several jobs can
@@ -502,6 +521,25 @@ The job must be in `needs-human`.
    (`N` is the job's last round.) A rework run gets a fresh `max_resumes`.
 4. Continue from **Build check**, exactly like a new job. Its **Run ends**
    runs the coach again, which turns the rework note into an answer-key case.
+
+## /factory resume <job-id>
+
+Continues a job from `job.json`, in a new session or after a stop. Check
+`git worktree list` shows the job's `worktree` (if not, stop and tell the user).
+Read the last lines of `activity.jsonl`: a role with a `start` and no `end` was
+cut off, so run it again from the top. Then, by `stage`:
+
+- `spec`: if `spec.md` exists, go to **Question gate**; else run `spec-writer`.
+- `questions`: show the user the questions in `spec.md` again and stop.
+- `build`: if `build.md` starts `STATUS: READY` or `STATUS: BLOCKED` for the
+  current round, go to **Build check**; else run a fresh builder with
+  `<paths> Build round <round>. Port: <port>. The branch may already hold work: read build.md and git log first.`
+- `review`: run each reviewer whose review is still `pending` and whose file is
+  not in `round-<round>/`, then continue at step 3 of **Review round N**.
+- `approve`: if `decision.md` exists, read its first line and go on from
+  **Approve**; else run `approver`.
+- `needs-human`: say what is waiting, as **Needs human** does, and stop.
+- `merged`: say there is nothing to do.
 
 ## /factory improve
 

@@ -27,6 +27,9 @@ you touch, and name a principle in `build.md` when a decision turns on it.
 
 ## Read first
 
+Search before you open, and read a whole file only where the diff isn't enough.
+Never copy long output into your file: quote the few lines that matter.
+
 1. `AGENTS.md` (or `CLAUDE.md`): the canonical repo instructions. Follow them.
 2. `<job folder>/spec.md`: what to build. The acceptance criteria are your test
    plan.

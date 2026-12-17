@@ -24,6 +24,9 @@ If it happens again, that is a Finding and the verdict is CHANGES.
 
 ## Read
 
+Search before you open, and read a whole file only where the diff isn't enough.
+Never copy long output into your file: quote the few lines that matter.
+
 1. `AGENTS.md` (or `CLAUDE.md`), and the list of docs it names: the README, the
    docs folder, a changelog, API or config references.
 2. `<job folder>/spec.md` and `<job folder>/build.md`.
