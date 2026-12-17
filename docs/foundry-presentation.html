@@ -384,7 +384,7 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 </div>
 <div class="codebox rise" style="--i:0">./foundry/install.sh /path/to/your-repo</div>
 <div class="cards cols-3">
-<div class="card rise" style="--i:1"><p class="tag">factory/roles/</p><h3>Nine roles</h3><p class="small">Spec-writer, builder, four reviewers (security, UX, UI, code), approver, coach and auditor. Each is a markdown file.</p></div>
+<div class="card rise" style="--i:1"><p class="tag">factory/roles/</p><h3>Eleven roles</h3><p class="small">Planner, spec-writer, builder, five reviewers (security, UX, UI, code, docs), approver, coach and auditor. Each is a markdown file.</p></div>
 <div class="card rise" style="--i:2"><p class="tag">factory/</p><h3>Memory</h3><p class="small">The playbook, lessons, the answer key of past mistakes, metrics, improvement records and audits.</p></div>
 <div class="card rise" style="--i:3"><p class="tag">.claude/ · .agents/ · .opencode/</p><h3>Entry points</h3><p class="small">The /factory and /assess commands, for all six supported tools.</p></div>
 </div>
@@ -433,7 +433,7 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="outcome ok rise" style="--i:7"><p class="label">RUN ENDS</p><p class="small">A metrics line is written and the coach runs, merged or not. Every fifth run, the auditor too.</p></div>
 </div>
 <div class="spacer"></div>
-<aside>Each job gets its own git worktree and branch, so several can run at once. The four reviewers run together. Any CHANGES verdict sends the work back to the builder. If the spec has questions, the job pauses for your answers before the build. The approver either merges or escalates to you. Either way, the run ends with the coach.</aside>
+<aside>Each job gets its own git worktree and branch, so several can run at once. The five reviewers run together. Any CHANGES verdict sends the work back to the builder. If the spec has questions, the job pauses for your answers before the build. The approver either merges or escalates to you. Either way, the run ends with the coach.</aside>
 </section>
 <section id="thesis" class="statement" data-transition="fade">
 <p class="eyebrow">The thesis</p>
@@ -612,6 +612,23 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="strip rise" style="--i:3"><p>A review loop added about 13% to the cost of a clean job (3.58 to 4.04 on Claude Code’s counter; the second tool is billed apart).</p></div>
 <div class="spacer"></div>
 <aside>The tests also found three faults in the factory, now fixed: a review that judged a page it never opened, a proof check that failed a finding whose output was in a code block, and a check that passed when its target was missing. The procedure is in docs/GOLDEN-TEST.md; run it after setting up reviewers and after each update.</aside>
+</section>
+<section id="team-gaps" class="alt">
+<div class="head">
+<p class="eyebrow">Version 3.4 · compared with other workflows</p>
+<h2>Six things we added by looking at others</h2>
+</div>
+<table class="grid" style="font-size:26px">
+<tr class="top"><th style="width:30%">Added</th><th style="width:70%">Why</th></tr>
+<tr><td>Docs reviewer</td><td>Nobody owned the docs, and a docs finding once ran a job out of rounds</td></tr>
+<tr><td>Ship notes</td><td>After a merge, what to restart, open and watch is written down, not improvised</td></tr>
+<tr><td>Premise check</td><td>A finding that survives a fix gets an experiment, not a third guess</td></tr>
+<tr><td>Context guard and resume</td><td>Long jobs stay small, and a new session continues from job.json</td></tr>
+<tr><td>Only listed stops</td><td>A job asks you only at the gates it names, never “should I continue?”</td></tr>
+<tr><td>/factory plan</td><td>A big goal becomes ordered stories with dependencies</td></tr>
+</table>
+<div class="spacer"></div>
+<aside>The rules came from poteto’s published list and a builder-team diagram. Foundry still never deploys: the ship notes only say how this repo promotes a change.</aside>
 </section>
 <section id="use" class="alt">
 <div class="head">
