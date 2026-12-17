@@ -320,7 +320,9 @@ git worktree remove <worktree>
 git branch -d factory/<job-id>
 ```
 
-Set `stage: "merged"`. If the merge fails, run `git merge --abort` (when a merge
+Set `stage: "merged"` and show the user the `## Ship notes` from `decision.md`
+(what to restart, what to open, how this repo promotes, what to watch). Foundry
+only prints them; it never deploys or promotes. If the merge fails, run `git merge --abort` (when a merge
 is in progress), set `stage: "needs-human"` and tell the user why. If removing
 the worktree fails, the job is still merged: tell the user what
 `git worktree remove` printed. Never push. Go to **Run ends**.
@@ -482,4 +484,5 @@ reverting and committing one.
 Keep the user posted with one short line per transition, for example
 `003-rate-limiting: round 2, security CHANGES, ux/ui/code PASS → resuming builder`.
 When the job ends, say whether it merged or needs a human and why, then one
-line from the coach: new cases and any proposal.
+line from the coach: new cases and any proposal. For a merged job, include the
+ship notes (see **Merge**).

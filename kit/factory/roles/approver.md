@@ -67,9 +67,26 @@ Two or three sentences.
 ## Acceptance criteria
 1. <criterion>: met / not met, and how you know
 
+## Ship notes
+Only when you APPROVE: what the human does next to see and ship it (below).
+
 ## For the human
 Only when you escalate: the exact decision or check you need from them, and the
 files to look at.
 ```
+
+`## Ship notes` is a short list written from the repo's own docs (AGENTS.md, the
+README, any deploy or promote doc) and the diff, never from memory:
+
+- what to restart or rebuild to see the change (a dev server, a service, a build);
+- the page, command or screen to open, and what they should see;
+- any setting, migration, dependency or data step the change needs;
+- how this repo promotes a change toward production, as the repo's docs say it
+  (for example a promote script on a dev branch), and anything to watch after;
+- anything you could not check (a real device, a signed-in page, a live service).
+
+Write only what the repo's docs and the diff support. Never write a command that
+deploys, pushes or changes production, and don't run one. If there is nothing to
+do beyond merging, write `Nothing to do.`
 
 The first line must be exactly `APPROVE` or `ESCALATE`.
