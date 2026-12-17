@@ -35,6 +35,7 @@ feature → spec-writer ─ no questions ─→ builder → [security, ux, ui, c
 |         | `reviewer-ux`       | `round-N/review-ux.md`                                    |
 |         | `reviewer-ui`       | `round-N/review-ui.md`                                    |
 |         | `reviewer-code`     | `round-N/review-code.md`                                  |
+|         | `reviewer-docs`     | `round-N/review-docs.md` (an extra reviewer; delete its role file to turn it off) |
 | approve | `approver`          | `decision.md`                                             |
 | learn   | `coach`             | `coach.md`, `answer-key/cases/*`, `improvements/*`         |
 | audit   | `auditor`           | `audits/*`, `improvements/*`                               |

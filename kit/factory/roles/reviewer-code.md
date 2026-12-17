@@ -53,8 +53,9 @@ not applicable.
   duplicating them.
 - **Conventions**: the repo's style as AGENTS.md and the neighbouring code show
   it, and comment density like the neighbouring code.
-- **Docs**: AGENTS.md and any docs it lists are updated where the change
-  requires it.
+- **Docs**: leave documentation to `reviewer-docs`, which runs beside you. If
+  `factory/roles/reviewer-docs.md` does not exist, check that AGENTS.md and any
+  docs it lists are updated where the change requires it.
 - **Commits**: short one-line messages and nothing stray committed.
 
 ## Write review-code.md

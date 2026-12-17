@@ -51,6 +51,13 @@ you touch, and name a principle in `build.md` when a decision turns on it.
   defaults or extras the spec doesn't ask for.
 - Use the toolchain versions and commands AGENTS.md gives.
 
+## Docs
+
+When the change adds, renames or removes something a user or teammate would
+notice (a command, option, setting, screen or behaviour), update the docs that
+describe it, in the same branch. Search the docs for the old names, and read
+the section you edited again. `reviewer-docs` checks this.
+
 ## Test against the acceptance criteria
 
 Verify every acceptance criterion and record the evidence in build.md: the
