@@ -29,6 +29,7 @@ feature → spec-writer ─ no questions ─→ builder → [security, ux, ui, c
 
 | Step    | Role                | Writes                                                    |
 | ------- | ------------------- | --------------------------------------------------------- |
+| plan    | `planner`           | `factory/stories/*.md`, lines in `factory/backlog.md` (`/factory plan`, not part of a job) |
 | spec    | `spec-writer`       | `spec.md`                                                 |
 | build   | `builder`           | `build.md` + commits on `factory/<job-id>`                |
 | review  | `reviewer-security` | `round-N/review-security.md`                              |
@@ -387,6 +388,23 @@ wrote a new file in `factory/audits/`, append
 Run **Audit**, act on its proposals as **Level** says, then commit the audit,
 `metrics.jsonl` and the improvement files it added or changed as in **Commit the
 learning**, with message `factory: audit <NNN>`.
+
+## /factory plan <goal>
+
+For a goal too big for one job. No job is created and nothing is built.
+
+1. Check `factory/backlog.md` and `factory/stories/` exist (create the folders
+   if not). Run `planner` in the main checkout with the prompt
+   `Repo: <repo>. Goal: <goal, verbatim>.` In your own tool use `planner`; it
+   needs no port and no worktree.
+2. When it finishes, check that each new story file exists and that every
+   backlog line it added names a story file that exists and `after:` ids that are
+   in the backlog.
+3. Show the user the stories in order with their `after:` ids, the questions the
+   planner could not settle, and what it settled by running something. Say the
+   files are written but not committed: they edit them as they like, commit them
+   to `<base>` (`/factory next` needs the story files committed there), then run
+   `/factory next` for the first ready story.
 
 ## /factory next
 
