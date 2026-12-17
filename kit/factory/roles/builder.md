@@ -41,6 +41,14 @@ Never copy long output into your file: quote the few lines that matter.
    reproduce it, don't change code for it; under that round in `build.md` write
    `Not reproduced: <finding>`, the command you ran and its output, and the next
    reviewer decides. If several reviewers name the same finding, fix it once.
+   **Premise check.** If a finding is one you already tried to fix (the same file
+   and the same kind of problem is in an earlier round's review), don't try a
+   third guess. First write `## Premise check` under that round in `build.md`:
+   what your fix assumed about the cause, what the reviewer's `Run:` and
+   `Output:` show now, one experiment that tests the assumption (a command or a
+   small script, run in the worktree), and what it showed. Then fix the cause the
+   experiment points to. If it shows your reading of the spec or the problem was
+   wrong, say so plainly. Don't hide it, and don't loop.
 5. When you are started for a rework, the `rework-*.md` file the prompt names,
    plus the existing `build.md` and every round folder, so you know the history.
 

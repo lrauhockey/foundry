@@ -85,6 +85,12 @@ older case in `source`; the older one stays. If the fix is in the repo's design
 or types rather than a command, say so in the report for the user. A rule that
 existed only as words and failed twice needs structure, not more words.
 
+If `build.md` has a `## Premise check`, read it: a finding that took a second
+round means the cause was misread once. When the experiment showed the builder
+(or the spec) had the wrong idea of the cause, write that idea down in the case's
+`## Symptom` or `## How to catch it`, so the next builder starts from the
+right one.
+
 ## 2. Judge the last applied improvement
 
 For each improvement with `status: applied` and no `## Result` yet: take the

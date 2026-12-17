@@ -291,6 +291,8 @@ Read the first line of `build.md`.
    - **Any CHANGES, no resumes left**: write `decision.md` yourself, reading
      `ESCALATE`, then a blank line, then
      `Review rounds exhausted. Outstanding CHANGES in round-<N>/ from: <reviewers>.`
+     If `build.md` has a `## Premise check`, add a line `Builder's premise check: <its
+     one-line conclusion>.` so the decision shows the diagnosis, not only the count.
      Go to **Needs human**.
 
 ### Approve
