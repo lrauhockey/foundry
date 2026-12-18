@@ -157,6 +157,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 <repo>/factory/config.json                    runtime, improvement_level, max_resumes, port_base, review_tool, reviewers, role_models
 <repo>/factory/xreview.py, activity.py        run a reviewer in another tool; the activity log
 <repo>/factory/findings.py                    checks each finding in a review carries proof
+<repo>/factory/report.py                      follow-up, trial and weekly digest, from git and metrics.jsonl
 <repo>/factory/playbook-xreview.md             second-tool reviewers, models (read only when needed)
 <repo>/factory/playbook-improve.md            /factory improve, apply, revert (read only when needed)
 <repo>/factory/principles/*.md                short engineering rules the builder and code reviewer apply
@@ -368,15 +369,20 @@ Every run ends here, merged or not. This is where the factory learns.
    them out when empty). `unproven_findings` is how many findings you sent back
    for proof this run (leave it out when 0). `browser_unverified` is true only when
    the user approved without a browser check (leave it out when false).
-2. **Coach.** Run `coach` with the prompt
+2. **Follow-up.** Run `python3 factory/report.py followup`. For each merged job
+   at least `followup_days` (config, default 7) old, it appends an
+   `{"event":"followup"}` line to `metrics.jsonl`: whether people edited its files on
+   `<base>` afterwards, or reverted the merge. It reads git only and never edits
+   code. Print any line it outputs. The coach reads these lines.
+3. **Coach.** Run `coach` with the prompt
    `Job folder: <repo>/factory/jobs/<job-id>/. Main checkout: <repo>. Base: <base>.`
    When it finishes, read `coach.md`, and add the case ids under its
    `## Recurred cases` to this run's metrics line as `"recurred":["005","008"]`
    (`[]` for "None.").
-3. **Audit.** If `audit_every` is above 0, and the run lines in `metrics.jsonl`
+4. **Audit.** If `audit_every` is above 0, and the run lines in `metrics.jsonl`
    after the last `"event":"audit"` line (all of them if there is none) number at
    least `audit_every`, run **Audit**.
-4. **Level.** Act on `improvement_level`:
+5. **Level.** Act on `improvement_level`:
    - **1**: nothing more. Report new answer-key cases.
    - **2**: tell the user about any new `proposed` or `revert-proposed`
      improvement, with its one-line reason, and that `/factory improve
@@ -387,7 +393,7 @@ Every run ends here, merged or not. This is where the factory learns.
      `target:` is protected: `factory/roles/approver.md`, `factory/roles/coach.md`,
      `factory/roles/auditor.md`, `factory/config.json`, `factory/playbook.md` or anything under
      `factory/answer-key/`. Protected targets wait for the human as at level 2.
-5. **Commit the learning.** Commit `factory/metrics.jsonl` and every audit,
+6. **Commit the learning.** Commit `factory/metrics.jsonl` and every audit,
    answer-key case or improvement file the coach or auditor added or changed, in the main
    checkout, with explicit paths only (never `git add -A`):
    `git add -- <paths> && git commit -m "factory: learn from <job-id>" -- <paths>`.
@@ -513,7 +519,12 @@ cut off, so run it again from the top. Then, by `stage`:
 Read `factory/playbook-improve.md` for `/factory improve` and for
 **Improve: apply**, **Improve: revert** and **Improve: commit**, which **Run
 ends** also uses. It holds the improvement statuses and the steps for applying,
-reverting and committing one.
+reverting and committing one. It also holds `/factory review`, the weekly review.
+
+## /factory review
+
+Read `factory/playbook-improve.md`. It runs `python3 factory/report.py digest`
+and prints it. It changes nothing unless you approve a proposal or an archive.
 
 ## Reporting
 

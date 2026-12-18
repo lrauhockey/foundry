@@ -277,6 +277,45 @@ check "spec-writer settles questions by running something first" 'grep -q "runni
 check "coach grades how each case is enforced" 'grep -q "enforced_by" "$here/kit/factory/roles/coach.md" && grep -q "never enforced" "$here/kit/factory/roles/coach.md" && grep -q "enforced_by" "$here/kit/factory/roles/auditor.md"'
 check "playbook has /factory models and role_models" 'grep -q "## /factory models" "$here/kit/factory/playbook-xreview.md" && grep -q "\"role_models\"" "$here/kit/factory/config.json"'
 
+# --- report.py: follow-up, trial, digest ----------------------------------
+rp="$tmp/rp"; mkdir -p "$rp/factory/improvements" "$rp/factory/answer-key/cases" "$rp/factory/jobs" && git -C "$rp" init -q -b main
+git -C "$rp" config user.email t@t && git -C "$rp" config user.name t
+cp "$here/kit/factory/report.py" "$rp/factory/" && echo '{"base_branch":"main"}' > "$rp/factory/config.json"
+echo a > "$rp/app.py"; echo b > "$rp/other.py"; git -C "$rp" add -A
+GIT_AUTHOR_DATE="2020-01-01T10:00:00" GIT_COMMITTER_DATE="2020-01-01T10:00:00" git -C "$rp" commit -qm init
+for j in 001-a 002-b 003-c; do
+  git -C "$rp" checkout -q -b factory/$j; echo $j >> "$rp/app.py"; [ $j = 002-b ] && echo x >> "$rp/other.py"
+  git -C "$rp" commit -qam "job $j"; git -C "$rp" checkout -q main
+  GIT_COMMITTER_DATE="2020-01-0${j:2:1}T10:00:00" git -C "$rp" merge --no-ff -q factory/$j -m "Merge factory/$j"
+done
+echo h >> "$rp/other.py"; GIT_AUTHOR_DATE="2020-01-05T10:00:00" GIT_COMMITTER_DATE="2020-01-05T10:00:00" git -C "$rp" commit -qam "tweak other"
+GIT_AUTHOR_DATE="2020-01-06T10:00:00" GIT_COMMITTER_DATE="2020-01-06T10:00:00" git -C "$rp" commit -q --allow-empty -m 'Revert "Merge factory/003-c"'
+today="$(date +%Y-%m-%d)"
+cat > "$rp/factory/metrics.jsonl" <<EOF
+{"job":"000-z","date":"2019-12-01","ended":"merged","rounds":4,"reworks":1,"changes":{"code":3},"recurred":[]}
+{"job":"001-a","date":"$today","ended":"merged","rounds":2,"reworks":0,"changes":{"code":1,"ux":0},"recurred":["001"]}
+{"job":"002-b","date":"$today","ended":"merged","rounds":1,"reworks":0,"changes":{"code":0,"ux":1},"recurred":[]}
+{"job":"003-c","date":"$today","ended":"merged","rounds":3,"reworks":1,"changes":{"code":2,"ux":0},"recurred":["001"]}
+EOF
+python3 "$rp/factory/report.py" followup > "$tmp/rp1"
+check "followup sorts merged jobs into as-is, edited and reverted" 'grep -q "001-a: used as it was" "$tmp/rp1" && grep -q "002-b: edited by hand.*other.py" "$tmp/rp1" && grep -q "003-c: reverted" "$tmp/rp1"'
+check "followup does not count another job merge as a hand edit" 'grep -q "\"job\": \"001-a\".*\"edited\": false" "$rp/factory/metrics.jsonl" && grep -q "\"job\": \"001-a\".*\"later_jobs_touched\": 2" "$rp/factory/metrics.jsonl"'
+python3 "$rp/factory/report.py" followup > "$tmp/rp2"
+check "followup writes each job once" '[ ! -s "$tmp/rp2" ] && [ "$(grep -c "\"event\": \"followup\"" "$rp/factory/metrics.jsonl")" = 3 ]'
+printf 'status: applied\ntarget: factory/roles/builder.md\napplied_after: 000-z\n\n## Why\nSkipped the empty state.\n' > "$rp/factory/improvements/001-x.md"
+printf 'status: proposed\ntarget: factory/roles/reviewer-ux.md\napplied_after:\n\n## Why\nSame focus fix twice.\n\n## Change\n### Replace\n```\nCheck focus.\n```\n### With\n```\nCheck focus and the ring colour.\n```\n' > "$rp/factory/improvements/002-y.md"
+printf 'check: manual\nsource: 000-z x, finding 1\n\n## Symptom\nNever needed.\n' > "$rp/factory/answer-key/cases/001-never.md"
+python3 "$rp/factory/report.py" trial > "$tmp/rp3"
+check "trial shows runs so far and before and after" 'grep -q "improvement 001 .*3 of 3 runs.*ready for the coach" "$tmp/rp3" && grep -q "rounds 4.0 -> 2.0" "$tmp/rp3" && grep -q "edited or reverted after merge" "$tmp/rp3"'
+python3 "$rp/factory/report.py" digest --days 30 > "$tmp/rp4"
+check "digest counts jobs and what happened after merge" 'grep -q "3 finished: 3 merged" "$tmp/rp4" && grep -q "1 used as they were, 1 edited by hand, 1 reverted" "$tmp/rp4"'
+check "digest lists reviewers, the repeated case, improvements" 'grep -q "code: 3 findings raised in 2 of 3 jobs" "$tmp/rp4" && grep -q "Case 001 came back in 2 runs" "$tmp/rp4" && grep -q "in trial: 001" "$tmp/rp4"'
+check "digest shows a proposal as old line and new line" 'grep -q "old: Check focus." "$tmp/rp4" && grep -q "new: Check focus and the ring colour." "$tmp/rp4" && grep -q "approve 002" "$tmp/rp4"'
+check "digest says so when no job finished in the period" 'python3 "$rp/factory/report.py" digest --days -1 | grep -q "No jobs finished"'
+python3 "$rp/factory/report.py" archive 001 > "$tmp/rp5"
+check "archive moves a case aside and never deletes it" '[ -f "$rp/factory/answer-key/archive/001-never.md" ] && [ ! -f "$rp/factory/answer-key/cases/001-never.md" ]'
+check "playbook runs followup, offers /factory review, and coach and CLI know report.py" 'grep -q "report.py followup" "$here/kit/factory/playbook.md" && grep -q "^## /factory review" "$here/kit/factory/playbook-improve.md" && grep -q "report.py trial" "$here/kit/factory/playbook-improve.md" && grep -q "followup" "$here/kit/factory/roles/coach.md" && grep -q "factory/report.py" "$here/bin/foundry"'
+
 # --- answer key -----------------------------------------------------------
 cases="$repo/factory/answer-key/cases"
 mkdir -p "$repo/src" && echo "a { color: #333 }" > "$repo/src/a.css"

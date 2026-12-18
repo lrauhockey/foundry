@@ -160,6 +160,17 @@ Three habits keep that honest:
   question only you can answer, a failed step, a block or escalation, a reviewer
   that fails twice or has no browser, and an improvement waiting for approval.
   Anything else takes the recommended path and says which.
+- **Learn from what you did afterwards.** A week after a merge, Foundry looks at
+  git: was the job used as it was, edited by hand, or reverted? That is recorded
+  per job. Reviewers can pass a change you then rewrite; this catches it. Every
+  applied improvement shows how many of its 3 trial runs are in, with rounds,
+  reworks and hand edits before and after (`/factory improve`).
+- **Weekly review.** `/factory review` prints one short digest: jobs, what
+  happened after merge, what each reviewer found, the case that came back most,
+  improvements kept, reverted or in trial, at most 3 proposed changes as an old
+  line and a new line, and answer-key cases nobody has needed in 10 runs, which
+  you can archive (moved aside, never deleted). It needs no model. Foundry never
+  runs it on a timer; use `/schedule` or a cron job if you want one.
 - **Keep the context small.** The orchestrator reads only what it must, and
   `/factory resume <job-id>` continues a job from `job.json` in a new session. The
   rarely used playbook parts (second-tool reviewers, improvements) load only
@@ -352,6 +363,7 @@ update, keeping your own rules.
 | `role_models` | none | A model per role that runs in the building tool, such as `{"builder": "opus"}` (Claude Code only) |
 | `base_branch` | `main` | Where jobs start from and merge into |
 | `improvement_level` | `2` | Who applies the factory's changes to itself (see above) |
+| `followup_days` | `7` | Days after a merge before Foundry checks whether people edited or reverted it |
 | `max_resumes` | `2` | Extra build rounds a run gets after the first review |
 | `audit_every` | `5` | Runs between audits; `0` turns them off |
 | `port_base` | `5100` | First port for the dev servers of jobs |
@@ -371,7 +383,8 @@ In any [supported tool](#supported-tools), from the repo root:
 /factory rework <job-id> <note>                 send it back with your note
 /factory resume <job-id>                        continue a job from where job.json says it is
 /factory audit                                  grade the factory itself and propose changes
-/factory improve                                list proposals and recent results
+/factory improve                                list proposals, recent results and trials in progress
+/factory review [days]                          weekly digest: what happened, what to change (default 7 days)
 /factory improve approve|reject|revert <id>
 /factory improve note "reviewers must check dark mode"
 /factory tools                                  which tool CLIs are installed; who reviews what
@@ -419,7 +432,7 @@ docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md, docs/WEB-UI.md, docs/TOOLS.md, 
 kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
-             skills/  audits/  runtimes/  xreview.py  activity.py  findings.py
+             skills/  audits/  runtimes/  xreview.py  activity.py  findings.py  report.py
              principles/  playbook-xreview.md  playbook-improve.md
              backlog.md  dashboard.html  assess.md
   .claude/   skills/{factory,assess}/SKILL.md  agents/*.md

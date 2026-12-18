@@ -56,6 +56,18 @@ Then, from comparing the factory with other published workflows (3.4):
 | **Only listed stops** | A job pausing to ask whether to go on |
 | **`/factory plan`** | Big goals the user had to split into stories by hand |
 
+Then, from comparing the factory with a published self-improving bot team (3.5):
+
+| Change | Answers |
+| --- | --- |
+| **Follow-up after merge** (`report.py followup`) | Scores came only from reviewers; nothing showed whether a merged job was later edited by hand or reverted |
+| **Trial view** in `/factory improve` | An applied improvement was judged by the coach after 3 runs, but nobody could see the trial in progress or the before and after |
+| **`/factory review`** (weekly digest, archive) | No single short look at what to change; answer-key cases only ever grew |
+
+All three are worked out from git and `metrics.jsonl` by one script
+(`factory/report.py`), so they cost no model time. They are tested on fixtures
+only; no real job has run with them yet.
+
 The seeded-bug test ([GOLDEN-TEST.md](GOLDEN-TEST.md)) checks that this works.
 On a personal Flask app it found four of four seeded bugs, each with proof,
 stayed quiet on a clean feature, and caught a case-sensitive filter that no unit

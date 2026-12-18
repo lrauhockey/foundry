@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Run the self-improving software factory. Use when the user types /factory (or $factory) followed by a feature, plan <goal>, next, answer <job-id> <answers>, approve <job-id>, rework <job-id> <note>, resume <job-id>, audit, tools, models, or improve [approve|reject|revert <id> | note "<text>"]. This session becomes the orchestrator of the spec → build → review → approve → learn loop.
+description: Run the self-improving software factory. Use when the user types /factory (or $factory) followed by a feature, plan <goal>, next, answer <job-id> <answers>, approve <job-id>, rework <job-id> <note>, resume <job-id>, audit, review [days], tools, models, or improve [approve|reject|revert <id> | note "<text>"]. This session becomes the orchestrator of the spec → build → review → approve → learn loop.
 ---
 
 # Factory

@@ -10,7 +10,10 @@ The factory's changes to itself. Each improvement is one file in
 
 - **`/factory improve`**: list improvements that are `proposed` or
   `revert-proposed` with their `target:` or `adds:`, `scope:` and `## Why`, then the last
-  five `applied` ones with their `## Result` if any.
+  five `applied` ones with their `## Result` if any. Then run
+  `python3 factory/report.py trial` and print it: for each applied improvement
+  still being judged, how many of its 3 runs are in, and rounds, reworks,
+  escalations, recurred cases and hand edits before and after.
 - **`/factory improve approve <id>`**: **Improve: apply**.
 - **`/factory improve reject <id>`**: set `status: rejected`, then
   **Improve: commit** with message `factory: reject improvement <id>`.
@@ -66,3 +69,24 @@ user which files changed.
 Improvements with `scope: kit` also belong in the factory template. Remind the
 user that `sync-back.sh <this repo>`, run from the template, copies them back.
 
+
+## /factory review
+
+The weekly review. Foundry never runs it on a timer; the user types it, or sets
+a schedule that types it. No model is needed.
+
+1. Run `python3 factory/report.py followup` (so recent merges are counted), then
+   `python3 factory/report.py digest` (`--days N` for another period; default 7).
+   Print the digest as it is. If it says nothing needs to change, say so and stop.
+2. It shows at most 3 proposed changes, each with the old line and the new line.
+   Act only on what the user answers: `approve <id>`, `reject <id>` and `revert
+   <id>` are the **/factory improve** commands, whatever the level.
+3. **Archive.** For an answer-key case the digest lists as unused, only when the
+   user says `/factory review archive <id>`: run `python3 factory/report.py archive
+   <id>`, then commit by explicit path in the main checkout, on `<base>` only:
+   `git commit -m "factory: archive case <id>" -- <old path> <new path>`. The case
+   moves to `factory/answer-key/archive/`; it is never deleted, and `run.sh` does
+   not read the archive. Moving it back restores it.
+4. Commit `factory/metrics.jsonl` if the follow-up changed it:
+   `git add -- factory/metrics.jsonl && git commit -m "factory: follow-up" -- factory/metrics.jsonl`.
+   Never push.

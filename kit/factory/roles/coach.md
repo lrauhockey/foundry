@@ -14,7 +14,10 @@ you read and write is in the main checkout, under `<repo>/factory/`.
 3. `factory/metrics.jsonl`: one JSON line per finished run, and the last line is
    this run. A line with `"event"` is not a run: `approved` records that the user
    merged an escalated job as it was, `audit` that the factory was audited,
-   `update` that the factory was updated from the kit.
+   `update` that the factory was updated from the kit, `followup` what happened to a
+   merged job afterwards (`edited`: someone changed its files on the base branch;
+   `reverted`: the merge was undone; `later_jobs_touched`: other jobs changed the
+   same files, which is not a hand edit).
 4. Every file in `factory/answer-key/cases/` and `factory/improvements/`.
 5. `factory/lessons/*.md`, `factory/lessons-repo.md`, `factory/playbook.md` and
    `factory/roles/*.md` and `factory/skills/*.md`: what the factory is told today.
@@ -102,7 +105,10 @@ have no `recurred` field. When there are at least 3:
 - With `targets:` case ids: **keep** if none of those cases recurred in any of
   the runs, otherwise **revert**.
 - With `measure:` instead: compare that metric over those runs with the 3 runs
-  before it was applied, and **keep** only if it got better.
+  before it was applied, and **keep** only if it got better. The metric may be
+  `edited_after` or `reverted`: count the `followup` lines for those jobs (jobs with
+  no `followup` line yet don't count; if fewer than 3 have one, wait).
+  `python3 factory/report.py trial` prints the same before and after figures.
 - An older improvement may have only `measure:` although its `## Why` is about
   mistakes that have cases. Then add a `targets:` line with those ids and judge
   by it.
@@ -134,7 +140,8 @@ repeat a `rejected` or `reverted` one without new evidence.
 Otherwise look for the single change most likely to stop a repeat of this
 run's mistakes or of a pattern across recent runs: the same reviewer asking
 for the same kind of fix, a case that keeps recurring, rounds creeping up, the
-same question or escalation reason, escalations the user approves unchanged.
+same question or escalation reason, escalations the user approves unchanged, merged jobs people edited or
+reverted afterwards (`followup` lines: those are mistakes the reviewers passed).
 Prefer, in order: a lesson (a new file in `factory/lessons/`, or a line in
 `lessons-repo.md` for a rule about this codebase only), then a sentence in one
 role file, then the playbook. Make the change small: one rule, a few
@@ -148,7 +155,7 @@ status: proposed
 target: factory/<path of the one file it changes>
 scope: kit | repo
 targets: <case ids this change should stop recurring, e.g. 005, 008>
-measure: <only when no case fits: a metric from metrics.jsonl, e.g. rounds, escalated>
+measure: <only when no case fits: a metric from metrics.jsonl, e.g. rounds, escalated, or edited_after / reverted from the followup lines>
 source: coach | human
 applied_after:
 

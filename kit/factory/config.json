@@ -1,6 +1,7 @@
 {
   "audit_every": 5,
   "base_branch": "main",
+  "followup_days": 7,
   "improvement_level": 2,
   "max_resumes": 2,
   "port_base": 5100,

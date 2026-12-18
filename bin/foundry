@@ -32,7 +32,7 @@ TOOL_DIRS = (".claude", ".agents", ".opencode")
 KIT_PATHS = ("factory", ".claude", ".agents", ".opencode/commands")
 LESSONS = "factory/lessons.md"  # the old single file, split into factory/lessons/
 SENSITIVE = (
-    "factory/playbook.md", "factory/playbook-xreview.md", "factory/playbook-improve.md", "factory/xreview.py", "factory/findings.py", "factory/roles/approver.md", "factory/roles/coach.md",
+    "factory/playbook.md", "factory/playbook-xreview.md", "factory/playbook-improve.md", "factory/xreview.py", "factory/findings.py", "factory/report.py", "factory/roles/approver.md", "factory/roles/coach.md",
     "factory/roles/auditor.md", "factory/answer-key/run.sh", "factory/runtimes/",
     ".claude/", ".agents/", ".opencode/",
 )
