@@ -108,6 +108,7 @@ fu update "$app" --local --yes > "$tmp/f3" 2>&1
 check "update merges both changes" 'grep -q "local line" "$role" && grep -q "release line" "$role"'
 check "removed lesson stays removed" '[ ! -e "$lesson" ]'
 check "update is logged" 'grep -q "\"event\":\"update\"" "$app/factory/metrics.jsonl"'
+check "update starts the prompt budget from the new sizes" 'grep -q "factory/roles/reviewer-code.md" "$app/factory/prompt-budget.json"'
 "$fnd/install.sh" "$app" > /dev/null 2>&1
 check "reinstall does not restore a removed lesson" '[ ! -e "$lesson" ]'
 
@@ -315,6 +316,49 @@ check "digest says so when no job finished in the period" 'python3 "$rp/factory/
 python3 "$rp/factory/report.py" archive 001 > "$tmp/rp5"
 check "archive moves a case aside and never deletes it" '[ -f "$rp/factory/answer-key/archive/001-never.md" ] && [ ! -f "$rp/factory/answer-key/cases/001-never.md" ]'
 check "playbook runs followup, offers /factory review, and coach and CLI know report.py" 'grep -q "report.py followup" "$here/kit/factory/playbook.md" && grep -q "^## /factory review" "$here/kit/factory/playbook-improve.md" && grep -q "report.py trial" "$here/kit/factory/playbook-improve.md" && grep -q "followup" "$here/kit/factory/roles/coach.md" && grep -q "factory/report.py" "$here/bin/foundry"'
+
+# --- prompt budget and weight ---------------------------------------------
+mkdir -p "$rp/factory/roles" "$rp/factory/lessons" "$rp/.claude/agents"
+python3 - "$rp" <<'PY'
+import sys
+r=sys.argv[1]
+open(r+"/factory/roles/builder.md","w").write("Build it. Never skip tests.\n"+"Keep each change small and say why in the commit message every time. "*10+"\nSee `factory/gone.md` and run `python3 factory/missing.py`.\nIn job 004 the builder broke the filter once.\n")
+open(r+"/factory/roles/reviewer-code.md","w").write("Review the diff. Keep each change small and say why in the commit message every time.\n")
+open(r+"/.claude/agents/builder.md","w").write("Read factory/roles/builder.md.\n")
+open(r+"/factory/lessons/a.md","w").write("- one short lesson\n")
+PY
+python3 "$rp/factory/report.py" budget > "$tmp/pb0"; code0=$?
+check "budget says so when none is set" '[ "$code0" = 1 ] && grep -q "No budget yet" "$tmp/pb0"'
+python3 "$rp/factory/report.py" budget --set > "$tmp/pb1"
+check "budget --set records every prompt file" 'grep -q "factory/roles/builder.md" "$rp/factory/prompt-budget.json" && grep -q "factory/lessons (all)" "$rp/factory/prompt-budget.json" && grep -q "budget set for" "$tmp/pb1"'
+python3 "$rp/factory/report.py" prompts > "$tmp/pb2"
+check "prompts lists stale references, incident residue and repeated sentences" 'grep -q "Stale references.*: 2" "$tmp/pb2" && grep -q "factory/missing.py" "$tmp/pb2" && grep -q "Incident residue.*: 1" "$tmp/pb2" && grep -q "Sentences repeated.*: [1-9]" "$tmp/pb2"'
+words=$(wc -w < "$rp/factory/roles/builder.md")
+printf 'status: proposed\ntarget: factory/roles/builder.md\n\n## Change\n### With\n```\n%s\n```\n' "$(python3 -c "print(' '.join(['extra']*60))")" > "$rp/factory/improvements/010-grow.md"
+python3 "$rp/factory/report.py" check "$rp/factory/improvements/010-grow.md" > "$tmp/pb3"; code3=$?
+check "check refuses a change that grows a file past its budget" '[ "$code3" = 1 ] && grep -q "REFUSED" "$tmp/pb3" && grep -q "shorter text" "$tmp/pb3"'
+printf 'status: proposed\ntarget: factory/roles/builder.md\n\n## Change\n### Replace\n```\n%s\n```\n### With\n```\nShort rule.\n```\n' "$(python3 -c "print(' '.join(['old']*60))")" > "$rp/factory/improvements/011-trim.md"
+python3 "$rp/factory/report.py" check "$rp/factory/improvements/011-trim.md" > "$tmp/pb4"; code4=$?
+check "check allows a change that replaces text with less" '[ "$code4" = 0 ] && grep -q "^ok:" "$tmp/pb4"'
+printf 'status: proposed\ntarget: factory/roles/builder.md\n\n## Change\n### With\n```\nOne more small rule.\n```\n' > "$rp/factory/improvements/012-small.md"
+check "check allows a small addition inside the margin" 'python3 "$rp/factory/report.py" check "$rp/factory/improvements/012-small.md" | grep -q "^ok:"'
+printf 'kind: new-lesson\nadds: factory/lessons/b.md\n\n## Change\n### New file: factory/lessons/b.md\n```\n%s\n```\n' "$(python3 -c "print(' '.join(['lesson']*80))")" > "$rp/factory/improvements/013-lesson.md"
+python3 "$rp/factory/report.py" check "$rp/factory/improvements/013-lesson.md" > "$tmp/pb7"
+check "check budgets the lessons together" 'grep -q REFUSED "$tmp/pb7"'
+rm "$rp/factory/improvements/010-grow.md" "$rp/factory/improvements/011-trim.md" "$rp/factory/improvements/012-small.md" "$rp/factory/improvements/013-lesson.md"
+printf 'one extra paragraph of text added to the builder role file by hand\n%.0s' 1 2 3 4 5 6 7 8 9 10 >> "$rp/factory/roles/builder.md"
+python3 "$rp/factory/report.py" budget > "$tmp/pb5"
+check "budget lists a file that is over its limit" 'grep -q "1 over their limit" "$tmp/pb5" && grep -q "factory/roles/builder.md" "$tmp/pb5"'
+python3 "$rp/factory/report.py" digest --days 99999 | grep -A4 "Prompt weight" > "$tmp/pb6"
+check "digest has a Prompt weight section naming the file over budget" 'grep -q "agent, skill and rule files hold" "$tmp/pb6" && grep -q "Over their budget: factory/roles/builder.md" "$tmp/pb6"'
+python3 - "$rp" <<'PY'
+import sys
+p=sys.argv[1]+"/factory/roles/builder.md"
+open(p,"w").write("Build it.\n")
+PY
+python3 "$rp/factory/report.py" budget --ratchet > /dev/null
+check "ratchet lowers the budget of a file that got smaller" 'python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d[\"files\"][\"factory/roles/builder.md\"] <= 3 else 1)" "$rp/factory/prompt-budget.json"'
+check "playbook applies the budget in Improve: apply, and update re-baselines it" 'grep -q "report.py check" "$here/kit/factory/playbook-improve.md" && grep -q "budget --ratchet" "$here/kit/factory/playbook-improve.md" && grep -q "prompt-budget.json" "$here/kit/factory/playbook.md" && grep -q "budget.*--set" "$here/bin/foundry" && grep -q "prompt-budget.json" "$here/bin/foundry" && grep -q "word budget" "$here/kit/factory/roles/coach.md"'
 
 # --- answer key -----------------------------------------------------------
 cases="$repo/factory/answer-key/cases"

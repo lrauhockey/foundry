@@ -142,7 +142,12 @@ run's mistakes or of a pattern across recent runs: the same reviewer asking
 for the same kind of fix, a case that keeps recurring, rounds creeping up, the
 same question or escalation reason, escalations the user approves unchanged, merged jobs people edited or
 reverted afterwards (`followup` lines: those are mistakes the reviewers passed).
-Prefer, in order: a lesson (a new file in `factory/lessons/`, or a line in
+Every file the factory reads has a word budget (`factory/prompt-budget.json`,
+`python3 factory/report.py prompts` shows size against it). A proposal that adds
+text to a file at or near its limit must `### Replace` existing text with shorter
+text that keeps the rule, or the apply step refuses it. Prefer wording that
+replaces an older, longer rule over wording that stacks on top of it. Prefer, in
+order: a lesson (a new file in `factory/lessons/`, or a line in
 `lessons-repo.md` for a rule about this codebase only), then a sentence in one
 role file, then the playbook. Make the change small: one rule, a few
 lines. If nothing is worth changing, propose nothing and say so.

@@ -644,6 +644,20 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="spacer"></div>
 <aside>All three come from git and metrics.jsonl, so they use no model time. Tested on fixtures; no real job has run with them yet.</aside>
 </section>
+<section id="lean">
+<div class="head">
+<p class="eyebrow">Version 3.6 · adding without cleaning</p>
+<h2>Every agent and skill has a word budget</h2>
+</div>
+<table class="grid" style="font-size:26px">
+<tr class="top"><th style="width:30%">Added</th><th style="width:70%">Why</th></tr>
+<tr><td>Prompt budget</td><td>A file may grow 10% past its install size; a change past that is refused unless it replaces text with less</td></tr>
+<tr><td>Prompt weight report</td><td>Size, growth, stale references, lines naming one job, repeated sentences, for every agent and skill file</td></tr>
+<tr><td>In the weekly review</td><td>A short summary of what grew and what is over budget</td></tr>
+</table>
+<div class="spacer"></div>
+<aside>Today the kit holds about 21,600 words in 49 prompt files. The budget stops growth; a review that proposes the cuts, and proof that a trimmed agent still works, come next.</aside>
+</section>
 <section id="use" class="alt">
 <div class="head">
 <p class="eyebrow">Run it</p>

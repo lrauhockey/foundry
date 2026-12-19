@@ -357,7 +357,7 @@ def report(repo, source, keep=(), take=()):
 
 def check_safe(repo):
     dirty = git("status", "--porcelain", "--", *KIT_PATHS,
-                ":!factory/metrics.jsonl", ":!factory/backlog.md", ":!factory/.foundry",
+                ":!factory/metrics.jsonl", ":!factory/backlog.md", ":!factory/.foundry", ":!factory/prompt-budget.json",
                 ":!factory/assessment", cwd=repo).stdout.decode().strip()
     if dirty:
         raise Stop(f"commit or discard these first:\n{dirty}")
@@ -392,6 +392,10 @@ def apply_update(repo, source, writes):
                                   "version": source.version, "commit": source.commit[:7]},
                                  separators=(",", ":")) + "\n")
     save_lock(repo, source.version, source.commit, source.name, source.files)
+    if writes and (repo / "factory" / "report.py").exists():
+        # the kit's own files changed size: start the prompt budget from the new sizes
+        subprocess.run([sys.executable, str(repo / "factory" / "report.py"), "budget", "--set"],
+                       cwd=repo, capture_output=True)
 
 
 def update(repo, source, args):

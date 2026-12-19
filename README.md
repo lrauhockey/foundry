@@ -171,6 +171,14 @@ Three habits keep that honest:
   line and a new line, and answer-key cases nobody has needed in 10 runs, which
   you can archive (moved aside, never deleted). It needs no model. Foundry never
   runs it on a timer; use `/schedule` or a cron job if you want one.
+- **Keep the agents and skills lean.** Every agent, skill and rule file has a word
+  budget (its size at install plus 10%, in `factory/prompt-budget.json`). An
+  improvement that would push a file past its budget is refused until it replaces
+  existing text with shorter text, so the factory can't grow without being cleaned.
+  `python3 factory/report.py prompts` shows each file's size and growth, stale
+  references, lines that name one job or case, and sentences repeated across files;
+  `/factory review` carries a short **Prompt weight** summary. `foundry update`
+  starts the budget again from the new sizes.
 - **Keep the context small.** The orchestrator reads only what it must, and
   `/factory resume <job-id>` continues a job from `job.json` in a new session. The
   rarely used playbook parts (second-tool reviewers, improvements) load only
@@ -433,6 +441,7 @@ kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
              skills/  audits/  runtimes/  xreview.py  activity.py  findings.py  report.py
+             prompt-budget.json
              principles/  playbook-xreview.md  playbook-improve.md
              backlog.md  dashboard.html  assess.md
   .claude/   skills/{factory,assess}/SKILL.md  agents/*.md

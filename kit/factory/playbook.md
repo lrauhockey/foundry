@@ -157,7 +157,8 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 <repo>/factory/config.json                    runtime, improvement_level, max_resumes, port_base, review_tool, reviewers, role_models
 <repo>/factory/xreview.py, activity.py        run a reviewer in another tool; the activity log
 <repo>/factory/findings.py                    checks each finding in a review carries proof
-<repo>/factory/report.py                      follow-up, trial and weekly digest, from git and metrics.jsonl
+<repo>/factory/report.py                      follow-up, trial, weekly digest, prompt weight and budget, from git and metrics.jsonl
+<repo>/factory/prompt-budget.json            word budget of each agent and skill file (written by report.py)
 <repo>/factory/playbook-xreview.md             second-tool reviewers, models (read only when needed)
 <repo>/factory/playbook-improve.md            /factory improve, apply, revert (read only when needed)
 <repo>/factory/principles/*.md                short engineering rules the builder and code reviewer apply
@@ -373,7 +374,9 @@ Every run ends here, merged or not. This is where the factory learns.
    at least `followup_days` (config, default 7) old, it appends an
    `{"event":"followup"}` line to `metrics.jsonl`: whether people edited its files on
    `<base>` afterwards, or reverted the merge. It reads git only and never edits
-   code. Print any line it outputs. The coach reads these lines.
+   code. Print any line it outputs. The coach reads these lines. If
+   `factory/prompt-budget.json` is missing, also run `python3 factory/report.py
+   budget --set` and commit it with the learning (step 6).
 3. **Coach.** Run `coach` with the prompt
    `Job folder: <repo>/factory/jobs/<job-id>/. Main checkout: <repo>. Base: <base>.`
    When it finishes, read `coach.md`, and add the case ids under its

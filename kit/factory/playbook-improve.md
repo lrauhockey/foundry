@@ -39,6 +39,12 @@ the exception: apply it anyway.
    Replace block, append the With text to the end of the target.
    If the Replace text doesn't occur exactly once, set nothing, tell the user
    the proposal no longer applies, and stop.
+   Then run `python3 factory/report.py check factory/improvements/<id>.md`. If it
+   prints `REFUSED` (the change would grow a file past its word budget), set
+   nothing, tell the user, and leave the improvement `proposed`: the coach must
+   propose it again so that it replaces existing text with shorter text. A human who
+   wants the change as it is may run `python3 factory/report.py budget --set` to
+   accept the new size, then approve again.
    A proposal with `kind: new-lesson`, `new-agent` or `new-skill` has
    `### New file: <path>` blocks instead. Each path must also be an `adds:` line, sit in
    `factory/lessons/`, `factory/roles/`, `factory/skills/` or `.claude/agents/`,
@@ -46,6 +52,8 @@ the exception: apply it anyway.
    otherwise change nothing, tell the user, and stop.
 2. Make the edit to the target, or create every new file. Set `status: applied` and `applied_after:` to
    the job id of the newest run line (one without `event`) in `metrics.jsonl`.
+   Run `python3 factory/report.py budget --ratchet`, so a file that got smaller
+   keeps the lower budget.
 3. **Improve: commit** with message `factory: improvement <id>`.
 
 ### Improve: revert
@@ -62,7 +70,7 @@ its With text. Set `status: reverted`, then
 The main checkout must be on `<base>`. Commit only the target file (or every
 `adds:` file) and the improvement file, by explicit path:
 `git add -- <target> <improvement file> && git commit -m "<message>" -- <target> <improvement file>`
-(for a human note, add the note file too). Never commit
+(for a human note, add the note file too). Add `factory/prompt-budget.json` when it changed. Never commit
 anything else, and never push. If not on `<base>`, make no commit and tell the
 user which files changed.
 
@@ -77,7 +85,9 @@ a schedule that types it. No model is needed.
 
 1. Run `python3 factory/report.py followup` (so recent merges are counted), then
    `python3 factory/report.py digest` (`--days N` for another period; default 7).
-   Print the digest as it is. If it says nothing needs to change, say so and stop.
+   Print the digest as it is. It has a **Prompt weight** section: words held by the
+   agent and skill files, growth, files over budget, stale references. For the
+   per-file table run `python3 factory/report.py prompts`. If it says nothing needs to change, say so and stop.
 2. It shows at most 3 proposed changes, each with the old line and the new line.
    Act only on what the user answers: `approve <id>`, `reject <id>` and `revert
    <id>` are the **/factory improve** commands, whatever the level.

@@ -5,6 +5,9 @@
     python3 factory/report.py trial                 improvements still being judged
     python3 factory/report.py digest [--days N]     the weekly review (default 7 days)
     python3 factory/report.py archive <case id>     move an unused answer-key case aside
+    python3 factory/report.py prompts [--all]       size, growth, duplication and stale references of every agent and skill file
+    python3 factory/report.py budget [--set|--ratchet]   show, set or lower the word budget of each prompt file
+    python3 factory/report.py check <improvement>   refuse a change that grows a file past its budget
 
 `followup` looks, N days after each merge (config `followup_days`, default 7), at
 what people did on the base branch to the files the job changed: no commit means
@@ -13,7 +16,9 @@ was edited; a `Revert` commit naming the merge means it was undone. It appends o
 `{"event":"followup"}` line per job to factory/metrics.jsonl. It never edits code.
 """
 import datetime
+import glob
 import json
+import math
 import re
 import subprocess
 import sys
@@ -281,6 +286,10 @@ def cmd_digest(args):
     if not waiting:
         print("Nothing needs to change. Stop here.")
     print()
+    print("## Prompt weight")
+    for line in prompt_summary(days):
+        print(line)
+    print()
     stale = stale_cases(rs)
     print("## Answer-key cases nobody has needed")
     if stale:
@@ -326,12 +335,280 @@ def cmd_archive(args):
     return 0
 
 
+# --- prompts: weight of the agents and skills, and the budget on it ------------------
+
+BUDGET_FILE = FACTORY / "prompt-budget.json"
+MARGIN = 10                      # percent a file may grow over its baseline before an addition must cut
+PROMPT_GLOBS = ("factory/roles/*.md", "factory/playbook*.md", "factory/runtimes/*.md",
+                "factory/principles/*.md", "factory/assess.md", "factory/skills/*.md",
+                ".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md",
+                ".claude/agents/*.md", ".opencode/commands/*.md")
+LESSONS = "factory/lessons (all)"          # the lessons folder and lessons-repo.md count as one budget
+RUNTIME_PATHS = ("factory/jobs", "factory/stories", "factory/answer-key/archive",
+                 "factory/assessment", "factory/lessons.md", "factory/worktrees")
+HEADER_FILES = 4                 # a sentence in this many files is a deliberate header, not duplication
+MIN_WORDS = 9
+
+
+def prompt_files():
+    found = []
+    for pattern in PROMPT_GLOBS:
+        found += sorted(glob.glob(str(ROOT / pattern)))
+    return [Path(f) for f in found]
+
+
+def rel(path):
+    return str(Path(path).relative_to(ROOT))
+
+
+def count(text):
+    return len(text.split())
+
+
+def lessons_words():
+    total = 0
+    for f in sorted((FACTORY / "lessons").glob("*.md")) + [FACTORY / "lessons-repo.md"]:
+        if f.exists():
+            total += count(f.read_text())
+    return total
+
+
+def sizes():
+    out = {rel(f): count(f.read_text()) for f in prompt_files()}
+    out[LESSONS] = lessons_words()
+    return out
+
+
+def load_budget():
+    try:
+        return json.loads(BUDGET_FILE.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def limit(baseline, budget):
+    return math.ceil(baseline * (1 + budget.get("margin_percent", MARGIN) / 100))
+
+
+def save_budget(files):
+    BUDGET_FILE.write_text(json.dumps({"margin_percent": MARGIN, "files": dict(sorted(files.items()))}, indent=1) + "\n")
+
+
+def words_at(path, days):
+    before = (datetime.datetime.now() - datetime.timedelta(days=days)).isoformat()
+    sha = git("log", "-1", f"--before={before}", "--format=%H").strip()
+    if not sha:
+        return None
+    if path == LESSONS:
+        names = [n for n in git("ls-tree", "-r", "--name-only", sha, "factory/").split()
+                 if n.startswith("factory/lessons/") or n == "factory/lessons-repo.md"]
+        return sum(count(git("show", f"{sha}:./{n}")) for n in names)
+    out = subprocess.run(["git", "-C", str(ROOT), "show", f"{sha}:./{path}"], capture_output=True, text=True)
+    return count(out.stdout) if out.returncode == 0 else None
+
+
+def block_words(text, name):
+    m = re.search(rf"### {name}[^\n]*\n```[^\n]*\n(.*?)```", text, re.S)
+    return count(m.group(1)) if m else 0
+
+
+def improvement_growth():
+    """Words added to each file by improvements that are applied (With minus Replace)."""
+    out = {}
+    for imp in improvements():
+        if imp["status"] != "applied":
+            continue
+        key = imp["target"] if imp["target"] and not imp["target"].startswith("factory/lessons/") else LESSONS
+        grew = block_words(imp["text"], "With") - block_words(imp["text"], "Replace")
+        out[key] = out.get(key, 0) + max(grew, 0)
+    return out
+
+
+def sentences(text):
+    text = re.sub(r"```.*?```", " ", text, flags=re.S)
+    for part in re.split(r"(?<=[.!?])\s+|\n", text):
+        part = re.sub(r"\s+", " ", part).strip(" -*`>#|")
+        if len(part.split()) >= MIN_WORDS:
+            yield part
+
+
+def duplicates():
+    where = {}
+    for f in prompt_files():
+        for sent in set(sentences(f.read_text())):
+            where.setdefault(sent, set()).add(rel(f))
+    out = {}
+    for sent, files in where.items():
+        if 1 < len(files) < HEADER_FILES:
+            for f in files:
+                out.setdefault(f, []).append((sent, sorted(files - {f})))
+    return out
+
+
+def dangling():
+    out = {}
+    for f in prompt_files():
+        for ref in set(re.findall(r"`(?:python3 )?((?:factory|\.claude|\.agents)/[A-Za-z0-9_.\-/]+)", f.read_text())):
+            ref = ref.rstrip("/.")
+            if "<" in ref or any(ref == r or ref.startswith(r + "/") for r in RUNTIME_PATHS):
+                continue
+            if not (ROOT / ref).exists():
+                out.setdefault(rel(f), []).append(ref)
+    return out
+
+
+INCIDENT = re.compile(r"\b(?:job|case)\s+\d{3}\b|\b\d{3}-[a-z][a-z0-9]+(?:-[a-z0-9]+)+")
+
+
+def residue():
+    out = {}
+    for f in prompt_files():
+        text = re.sub(r"`[^`\n]*`", " ", re.sub(r"```.*?```", " ", f.read_text(), flags=re.S))
+        hits = [line.strip() for line in text.splitlines() if INCIDENT.search(line)]
+        if hits:
+            out[rel(f)] = hits
+    return out
+
+
+def density(text):
+    return 100.0 * len(re.findall(r"\b(?:never|always|must|do not|don't)\b", text, re.I)) / max(count(text), 1)
+
+
+def cmd_budget(args):
+    now = sizes()
+    if "--set" in args:
+        save_budget(now)
+        print(f"budget set for {len(now)} files, {sum(now.values())} words in all; margin {MARGIN}%")
+        return 0
+    budget = load_budget()
+    if budget is None:
+        print("No budget yet. Run: python3 factory/report.py budget --set")
+        return 1
+    files = dict(budget["files"])
+    if "--ratchet" in args:
+        lowered = 0
+        for name, words in now.items():
+            if name not in files or words < files[name]:
+                lowered += name in files
+                files[name] = words
+        save_budget(files)
+        print(f"budget lowered for {lowered} files")
+        return 0
+    over = [(n, now[n], limit(b, budget)) for n, b in files.items() if n in now and now[n] > limit(b, budget)]
+    print(f"{len(files)} files budgeted; {len(over)} over their limit")
+    for name, words, lim in over:
+        print(f"- {name}: {words} words, limit {lim}")
+    return 0
+
+
+def cmd_check(args):
+    path = Path(args[0]) if args else None
+    if not path or not path.exists():
+        print("check: give the improvement file")
+        return 2
+    budget = load_budget()
+    if budget is None:
+        print("check: no budget yet, so nothing to refuse (python3 factory/report.py budget --set)")
+        return 0
+    text = path.read_text()
+    target = field(text, "target")
+    if not target:
+        adds = field(text, "adds")
+        if adds.startswith("factory/lessons/"):
+            target = LESSONS
+        else:
+            print("check: a new agent or skill file is not gated; it is counted in the weight report")
+            return 0
+    base = budget["files"].get(target)
+    if base is None:
+        print(f"check: {target} has no budget, so nothing to refuse")
+        return 0
+    if target == LESSONS:
+        added = sum(count(b) for b in re.findall(r"### New file:[^\n]*\n```[^\n]*\n(.*?)```", text, re.S))
+        delta = added
+    else:
+        delta = block_words(text, "With") - block_words(text, "Replace")
+    now = sizes().get(target, 0)
+    if delta > 0 and now + delta > limit(base, budget):
+        print(f"REFUSED: {target} is {now} words and its limit is {limit(base, budget)}; this change adds {delta}. "
+              f"Replace existing text with shorter text so the file does not grow past its limit.")
+        return 1
+    print(f"ok: {target} {now} -> {now + delta} words (limit {limit(base, budget)})")
+    return 0
+
+
+def prompt_rows(days=7):
+    now = sizes()
+    budget = load_budget()
+    grown = improvement_growth()
+    dups, dang, res = duplicates(), dangling(), residue()
+    rows = []
+    for name, words in now.items():
+        base = budget["files"].get(name) if budget else None
+        before = words_at(name, days)
+        text = "" if name == LESSONS else (ROOT / name).read_text()
+        rows.append({"file": name, "words": words, "baseline": base,
+                     "limit": limit(base, budget) if base is not None else None,
+                     "over": base is not None and words > limit(base, budget),
+                     "growth": None if before is None else words - before,
+                     "from_improvements": grown.get(name, 0),
+                     "duplicates": dups.get(name, []), "dangling": dang.get(name, []),
+                     "residue": res.get(name, []), "density": density(text) if text else 0.0})
+    return sorted(rows, key=lambda r: -r["words"])
+
+
+def cmd_prompts(args):
+    rows = prompt_rows()
+    total, base = sum(r["words"] for r in rows), sum(r["baseline"] or 0 for r in rows)
+    print(f"# Prompt weight: {len(rows)} files, {total} words" + (f" (baseline {base})" if base else " (no budget set)"))
+    print("\nfile | words | limit | 7-day growth | from improvements | rules per 100 words")
+    shown = rows if "--all" in args else rows[:12]
+    for r in shown:
+        grow = "?" if r["growth"] is None else f"{r['growth']:+d}"
+        print(f"{r['file']} | {r['words']}{' OVER' if r['over'] else ''} | {r['limit'] or '-'} | {grow} | "
+              f"+{r['from_improvements']} | {r['density']:.1f}")
+    if len(rows) > len(shown):
+        print(f"({len(rows) - len(shown)} smaller files not shown; --all lists them)")
+    for title, key in (("Stale references (a path or command that does not exist)", "dangling"),
+                       ("Incident residue (a rule naming one job or case, which belongs in a case or a check)", "residue"),
+                       ("Sentences repeated in a few files (not the standard headers)", "duplicates")):
+        items = [r for r in rows if r[key]]
+        print(f"\n## {title}: {sum(len(r[key]) for r in items)}")
+        for r in items[:6]:
+            first = r[key][0]
+            shown_text = first[0] if key == "duplicates" else first
+            extra = f" (also in {', '.join(first[1])})" if key == "duplicates" else ""
+            print(f"- {r['file']}: {len(r[key])}, e.g. {str(shown_text)[:110]}{extra}")
+    return 0
+
+
+def prompt_summary(days):
+    rows = prompt_rows(days)
+    total = sum(r["words"] for r in rows)
+    known = [r["growth"] for r in rows if r["growth"] is not None]
+    over = [r for r in rows if r["over"]]
+    lines = [f"{len(rows)} agent, skill and rule files hold {total} words"
+             + (f"; {sum(known):+d} in the last {days} days." if known else ".")]
+    if over:
+        lines.append("Over their budget: " + ", ".join(f"{r['file']} ({r['words']} > {r['limit']})" for r in over) + ".")
+    grew = sorted((r for r in rows if r["growth"]), key=lambda r: -r["growth"])[:3]
+    if grew and grew[0]["growth"] > 0:
+        lines.append("Grew most: " + ", ".join(f"{r['file']} {r['growth']:+d}" for r in grew if r["growth"] > 0) + ".")
+    stale = sum(len(r["dangling"]) for r in rows)
+    resid = sum(len(r["residue"]) for r in rows)
+    if stale or resid:
+        lines.append(f"{stale} stale references and {resid} lines naming one job or case. "
+                     f"`python3 factory/report.py prompts` lists them.")
+    return lines
+
+
 def opt(args, name):
     return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else None
 
 
 def main(argv):
-    cmds = {"followup": cmd_followup, "trial": cmd_trial, "digest": cmd_digest, "archive": cmd_archive}
+    cmds = {"followup": cmd_followup, "trial": cmd_trial, "digest": cmd_digest, "archive": cmd_archive,
+            "prompts": cmd_prompts, "budget": cmd_budget, "check": cmd_check}
     if len(argv) < 2 or argv[1] not in cmds:
         sys.exit(__doc__)
     sys.exit(cmds[argv[1]](argv[2:]))
