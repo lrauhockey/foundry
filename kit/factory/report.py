@@ -7,7 +7,9 @@
     python3 factory/report.py archive <case id>     move an unused answer-key case aside
     python3 factory/report.py prompts [--all]       size, growth, duplication and stale references of every agent and skill file
     python3 factory/report.py budget [--set|--ratchet]   show, set or lower the word budget of each prompt file
-    python3 factory/report.py check <improvement>   refuse a change that grows a file past its budget
+    python3 factory/report.py reads                 how many words each role is told to read per run
+    python3 factory/report.py check <improvement>   refuse a change that grows a file past its budget,
+                                                    or trims a reviewer that has not passed the seeded test
 
 `followup` looks, N days after each merge (config `followup_days`, default 7), at
 what people did on the base branch to the files the job changed: no commit means
@@ -29,6 +31,7 @@ FACTORY = ROOT / "factory"
 TRIAL_RUNS = 3          # runs the coach waits for before judging an improvement
 STALE_RUNS = 10         # a manual answer-key case unused for this many runs is a candidate to archive
 MAX_PROPOSALS = 3
+STALE_PROPOSAL_RUNS = 5   # a proposal still open after this many runs is flagged for a decision
 
 
 def git(*args):
@@ -201,6 +204,14 @@ def cmd_trial(_args):
 
 # --- digest: the weekly review -------------------------------------------------------
 
+def age_runs(imp, rs):
+    """Finished runs since the improvement file was first committed (or last modified)."""
+    rel_path = str(imp["path"].relative_to(ROOT))
+    stamp = git("log", "--diff-filter=A", "--format=%cI", "--", rel_path).strip().splitlines()
+    when = stamp[-1][:10] if stamp else datetime.date.fromtimestamp(imp["path"].stat().st_mtime).isoformat()
+    return sum(1 for r in rs if r.get("date", "") > when)
+
+
 def diff_lines(imp):
     text = imp["text"]
     blocks = re.findall(r"### (Replace|With|New file:[^\n]*)\n```[^\n]*\n(.*?)```", text, re.S)
@@ -276,7 +287,9 @@ def cmd_digest(args):
     for imp in waiting[:MAX_PROPOSALS]:
         why = first_line(section(imp["text"], "Why"))
         old, new = diff_lines(imp)
-        print(f"- {imp['id']} ({imp['status']}, {imp['target']}): {why}")
+        waited = age_runs(imp, rs)
+        late = f", waiting {waited} runs: decide or reject it" if waited >= STALE_PROPOSAL_RUNS else ""
+        print(f"- {imp['id']} ({imp['status']}, {imp['target']}{late}): {why}")
         if imp["status"] == "proposed":
             print(f"    old: {old or '(adds to the end)'}\n    new: {new}")
         print(f"    /factory improve approve {imp['id']}   or   reject {imp['id']}" if imp["status"] == "proposed"
@@ -448,7 +461,7 @@ def duplicates():
 def dangling():
     out = {}
     for f in prompt_files():
-        for ref in set(re.findall(r"`(?:python3 )?((?:factory|\.claude|\.agents)/[A-Za-z0-9_.\-/]+)", f.read_text())):
+        for ref in sorted(set(re.findall(r"`(?:python3 )?((?:factory|\.claude|\.agents)/[A-Za-z0-9_.\-/]+)", f.read_text()))):
             ref = ref.rstrip("/.")
             if "<" in ref or any(ref == r or ref.startswith(r + "/") for r in RUNTIME_PATHS):
                 continue
@@ -512,6 +525,11 @@ def cmd_check(args):
         return 0
     text = path.read_text()
     target = field(text, "target")
+    if field(text, "kind") == "trim" and target.startswith("factory/roles/reviewer-") \
+            and not field(text, "golden").startswith("pass"):
+        print(f"REFUSED: {target} is a reviewer. Run the seeded-bug test (factory/golden-test.md) on the trimmed "
+              f"file, then add the line `golden: pass 4/4 <date>` to the improvement.")
+        return 1
     if not target:
         adds = field(text, "adds")
         if adds.startswith("factory/lessons/"):
@@ -534,6 +552,57 @@ def cmd_check(args):
               f"Replace existing text with shorter text so the file does not grow past its limit.")
         return 1
     print(f"ok: {target} {now} -> {now + delta} words (limit {limit(base, budget)})")
+    return 0
+
+
+STAGE_OF = {"spec-writer": "spec", "planner": "spec", "approver": "approve", "reviewer-code": "code", "reviewer-ux": "ux",
+            "reviewer-ui": "ui", "reviewer-security": "security", "reviewer-docs": "docs"}
+
+
+def case_words(stage):
+    total = 0
+    for c in cases():
+        st = field(c["text"], "stage")
+        if stage is None or st in (stage, "all", ""):
+            total += count(c["text"])
+    return total
+
+
+def role_reads():
+    """Words each role is told to read before it works: its own file, the
+    lessons, the principles and answer-key cases it names, and anything else its file says to read."""
+    sz = sizes()
+    rows = []
+    for f in sorted((FACTORY / "roles").glob("*.md")):
+        text = f.read_text()
+        name = f.stem
+        own = count(text)
+        lessons = lessons_words() if "factory/lessons" in text else 0
+        principles = sum(w for n, w in sz.items() if n.startswith("factory/principles/")) if "factory/principles" in text else 0
+        cases_w = 0
+        if "answer-key/cases" in text:
+            cases_w = case_words(STAGE_OF.get(name) if "whose `stage:`" in text else None)
+        other = 0
+        if "`factory/roles/*.md`" in text:
+            other += sum(w for n, w in sz.items() if n.startswith("factory/roles/"))
+        if "`factory/playbook.md`" in text and name != "planner":
+            other += sz.get("factory/playbook.md", 0)
+        if "`factory/skills/*.md`" in text:
+            other += sum(w for n, w in sz.items() if n.startswith("factory/skills/"))
+        if "factory/improvements" in text:
+            other += sum(count(i["text"]) for i in improvements())
+        rows.append({"role": name, "own": own, "lessons": lessons, "principles": principles,
+                     "cases": cases_w, "other": other,
+                     "total": own + lessons + principles + cases_w + other})
+    return sorted(rows, key=lambda r: -r["total"])
+
+
+def cmd_reads(_args):
+    rows = role_reads()
+    print("# Words each role is told to read per run (its file, lessons, principles, cases, other)\n")
+    print("role | total | own file | cases | lessons | principles | other")
+    for r in rows:
+        print(f"{r['role']} | {r['total']} | {r['own']} | {r['cases']} | {r['lessons']} | {r['principles']} | {r['other']}")
     return 0
 
 
@@ -579,6 +648,8 @@ def cmd_prompts(args):
             shown_text = first[0] if key == "duplicates" else first
             extra = f" (also in {', '.join(first[1])})" if key == "duplicates" else ""
             print(f"- {r['file']}: {len(r[key])}, e.g. {str(shown_text)[:110]}{extra}")
+    print()
+    cmd_reads([])
     return 0
 
 
@@ -594,6 +665,10 @@ def prompt_summary(days):
     grew = sorted((r for r in rows if r["growth"]), key=lambda r: -r["growth"])[:3]
     if grew and grew[0]["growth"] > 0:
         lines.append("Grew most: " + ", ".join(f"{r['file']} {r['growth']:+d}" for r in grew if r["growth"] > 0) + ".")
+    heavy = [r for r in role_reads() if r["total"]][:3]
+    if heavy:
+        lines.append("Heaviest to run (words read before working): "
+                     + ", ".join(f"{r['role']} {r['total']}" for r in heavy) + ".")
     stale = sum(len(r["dangling"]) for r in rows)
     resid = sum(len(r["residue"]) for r in rows)
     if stale or resid:
@@ -608,7 +683,7 @@ def opt(args, name):
 
 def main(argv):
     cmds = {"followup": cmd_followup, "trial": cmd_trial, "digest": cmd_digest, "archive": cmd_archive,
-            "prompts": cmd_prompts, "budget": cmd_budget, "check": cmd_check}
+            "prompts": cmd_prompts, "reads": cmd_reads, "budget": cmd_budget, "check": cmd_check}
     if len(argv) < 2 or argv[1] not in cmds:
         sys.exit(__doc__)
     sys.exit(cmds[argv[1]](argv[2:]))

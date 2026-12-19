@@ -392,7 +392,8 @@ Every run ends here, merged or not. This is where the factory learns.
      approve <id>` (or `reject`, `revert`) acts on it.
    - **3**: first revert each `revert-proposed` improvement with **Improve:
      revert**. Then, if no applied improvement is waiting to be judged, apply
-     the oldest `proposed` one with **Improve: apply** (in `factory/playbook-improve.md`). Skip any whose
+     the oldest `proposed` one with **Improve: apply** (in `factory/playbook-improve.md`). Skip any with
+     `kind: trim` (a cut waits for the human) and any whose
      `target:` is protected: `factory/roles/approver.md`, `factory/roles/coach.md`,
      `factory/roles/auditor.md`, `factory/config.json`, `factory/playbook.md` or anything under
      `factory/answer-key/`. Protected targets wait for the human as at level 2.

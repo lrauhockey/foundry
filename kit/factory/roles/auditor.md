@@ -20,8 +20,9 @@ Read every file in `factory/lessons/`, then `factory/lessons-repo.md`, first and
 1. `factory/playbook.md`, every file in `factory/roles/` and `factory/skills/`,
    and `factory/config.json`.
 2. `factory/metrics.jsonl`. Lines with `"event"` are not runs.
-3. Every file in `factory/answer-key/cases/`, `factory/improvements/` and
-   `factory/audits/`.
+3. Every file in `factory/improvements/` and `factory/audits/`, and the answer-key
+   cases by symptom (`grep -A4 '^## Symptom' factory/answer-key/cases/*.md`); open a
+   case only to check a match or a recurrence.
 4. The job folders in `factory/jobs/` that exist, newest first: reviews,
    decisions, coach reports, answers and rework notes. Check the newest jobs'
    merged work yourself where you can, to find what every role missed.
@@ -67,6 +68,34 @@ Propose up to two changes, for the worst weaknesses not already covered by a
 4. removing or narrowing an extra agent or skill that doesn't earn its cost
    (`kind: edit`, or mark its improvement `revert-proposed` and say why under a
    `## Result` heading).
+
+## Prompt review
+
+Besides those, each audit reviews whether the factory's own agent and skill files
+are lean. It may add one `kind: trim` improvement (it doesn't count toward the
+two above). Adding without cleaning can make the agents worse.
+
+1. Run `python3 factory/report.py prompts --all`. It lists size against budget,
+   growth, stale references, lines naming one job or case, repeated sentences,
+   and how many words each role reads per run.
+2. Pick the one file most worth trimming: over budget, or grown most, or read by
+   the heaviest role. Read it, and judge each rule: does it change what the agent
+   does; is it already stated elsewhere (say where); is it a patch for one
+   incident that belongs in an answer-key case or a check; is it vague or
+   contradicted by another rule; could it be shorter. When unsure, keep it.
+3. Before you cut a rule, search this repo's own records for what still needs it:
+   `factory/improvements/`, `factory/answer-key/cases/`, `metrics.jsonl` and
+   `factory/jobs/`. A paragraph that looks like legacy but serves a record that
+   still exists stays. Name what you searched.
+4. Write the trim like an edit (`### Replace` / `### With`, the With text shorter),
+   `kind: trim`, `source: auditor`, and add a `## Cut list`: each removed rule, the
+   reason, and where it is covered or what you searched. A trim to a
+   `factory/roles/reviewer-*.md` file also carries `golden: pending`; it can't be
+   applied until the seeded-bug test passes on it (`factory/golden-test.md`) and the
+   line reads `golden: pass 4/4 <date>`. Keep every gate and escalation exactly as strict.
+5. Never trim `factory/roles/auditor.md`, `coach.md`, `approver.md` or the playbook
+   without saying that it waits for the human; the playbook already holds them back
+   from automatic apply.
 
 Never propose something that makes a gate looser (fewer reviews, cases or
 escalations) unless the evidence is the user's own approvals or answers. Never

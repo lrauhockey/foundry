@@ -332,7 +332,7 @@ check "budget says so when none is set" '[ "$code0" = 1 ] && grep -q "No budget 
 python3 "$rp/factory/report.py" budget --set > "$tmp/pb1"
 check "budget --set records every prompt file" 'grep -q "factory/roles/builder.md" "$rp/factory/prompt-budget.json" && grep -q "factory/lessons (all)" "$rp/factory/prompt-budget.json" && grep -q "budget set for" "$tmp/pb1"'
 python3 "$rp/factory/report.py" prompts > "$tmp/pb2"
-check "prompts lists stale references, incident residue and repeated sentences" 'grep -q "Stale references.*: 2" "$tmp/pb2" && grep -q "factory/missing.py" "$tmp/pb2" && grep -q "Incident residue.*: 1" "$tmp/pb2" && grep -q "Sentences repeated.*: [1-9]" "$tmp/pb2"'
+check "prompts lists stale references, incident residue and repeated sentences" 'grep -q "Stale references.*: 2" "$tmp/pb2" && grep -q "factory/gone.md" "$tmp/pb2" && grep -q "Incident residue.*: 1" "$tmp/pb2" && grep -q "Sentences repeated.*: [1-9]" "$tmp/pb2"'
 words=$(wc -w < "$rp/factory/roles/builder.md")
 printf 'status: proposed\ntarget: factory/roles/builder.md\n\n## Change\n### With\n```\n%s\n```\n' "$(python3 -c "print(' '.join(['extra']*60))")" > "$rp/factory/improvements/010-grow.md"
 python3 "$rp/factory/report.py" check "$rp/factory/improvements/010-grow.md" > "$tmp/pb3"; code3=$?
@@ -359,6 +359,31 @@ PY
 python3 "$rp/factory/report.py" budget --ratchet > /dev/null
 check "ratchet lowers the budget of a file that got smaller" 'python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d[\"files\"][\"factory/roles/builder.md\"] <= 3 else 1)" "$rp/factory/prompt-budget.json"'
 check "playbook applies the budget in Improve: apply, and update re-baselines it" 'grep -q "report.py check" "$here/kit/factory/playbook-improve.md" && grep -q "budget --ratchet" "$here/kit/factory/playbook-improve.md" && grep -q "prompt-budget.json" "$here/kit/factory/playbook.md" && grep -q "budget.*--set" "$here/bin/foundry" && grep -q "prompt-budget.json" "$here/bin/foundry" && grep -q "word budget" "$here/kit/factory/roles/coach.md"'
+
+# --- 3.7: reads, stale proposals, trims -----------------------------------
+python3 "$rp/factory/report.py" reads > "$tmp/rd1"
+check "reads counts what each role is told to read" 'grep -q "^role | total" "$tmp/rd1"'
+printf 'Read every file in `factory/lessons/`.\nRead every file in `factory/answer-key/cases/` whose `stage:` line is `ux` or `all`.\n' > "$rp/factory/roles/reviewer-ux.md"
+printf 'stage: ux\ncheck: manual\nsource: 000-z x\n\n## Symptom\nUx one two three.\n' > "$rp/factory/answer-key/cases/002-ux.md"
+printf 'stage: code\ncheck: manual\nsource: 000-z x\n\n## Symptom\nCode only.\n' > "$rp/factory/answer-key/cases/003-code.md"
+printf 'Read every file in `factory/answer-key/cases/`.\n' > "$rp/factory/roles/builder.md"
+python3 "$rp/factory/report.py" reads > "$tmp/rd2"
+ux=$(grep "^reviewer-ux " "$tmp/rd2" | cut -d'|' -f4 | tr -d ' '); bld=$(grep "^builder " "$tmp/rd2" | cut -d'|' -f4 | tr -d ' ')
+check "reads filters cases by stage for a reviewer but not for the builder" '[ "$ux" -gt 0 ] && [ "$bld" -gt "$ux" ]'
+rm "$rp/factory/answer-key/cases/002-ux.md" "$rp/factory/answer-key/cases/003-code.md"
+printf 'status: proposed\ntarget: factory/roles/reviewer-ux.md\n\n## Why\nOld idea.\n\n## Change\n### Replace\n```\nold text\n```\n### With\n```\nnew text\n```\n' > "$rp/factory/improvements/020-old.md"
+touch -t 201901010000 "$rp/factory/improvements/020-old.md"
+for n in 1 2; do printf '{"job":"04%s-q","date":"%s","ended":"merged","rounds":1,"reworks":0,"changes":{},"recurred":[]}\n' "$n" "$today" >> "$rp/factory/metrics.jsonl"; done
+python3 "$rp/factory/report.py" digest --days 99999 | grep -A14 "Proposed changes" > "$tmp/st1"
+check "digest marks a proposal that has waited many runs" 'grep -q "waiting [0-9]* runs: decide or reject it" "$tmp/st1"'
+rm "$rp/factory/improvements/020-old.md"
+printf 'status: proposed\nkind: trim\ntarget: factory/roles/reviewer-ux.md\n\n## Change\n### Replace\n```\nold text here\n```\n### With\n```\nnew\n```\n' > "$rp/factory/improvements/021-trim.md"
+python3 "$rp/factory/report.py" check "$rp/factory/improvements/021-trim.md" > "$tmp/tr1"; ct1=$?
+check "a trim to a reviewer is refused until the seeded test has passed" '[ "$ct1" = 1 ] && grep -q "seeded-bug test" "$tmp/tr1"'
+printf 'status: proposed\nkind: trim\ntarget: factory/roles/reviewer-ux.md\ngolden: pass 4/4 2026-12-19\n\n## Change\n### Replace\n```\nold text here\n```\n### With\n```\nnew\n```\n' > "$rp/factory/improvements/021-trim.md"
+check "a trim to a reviewer is allowed after golden: pass" '! python3 "$rp/factory/report.py" check "$rp/factory/improvements/021-trim.md" | grep -q REFUSED'
+rm "$rp/factory/improvements/021-trim.md"
+check "kit has the golden-test file and the auditor prompt review and coach scope" 'grep -q "golden: pass 4/4" "$here/kit/factory/golden-test.md" && grep -q "^## Prompt review" "$here/kit/factory/roles/auditor.md" && grep -q "kind: trim" "$here/kit/factory/roles/coach.md" && grep -q "Don.t read the playbook, roles or skills up front" "$here/kit/factory/roles/coach.md" && grep -q "kind: trim" "$here/kit/factory/playbook.md"'
 
 # --- answer key -----------------------------------------------------------
 cases="$repo/factory/answer-key/cases"

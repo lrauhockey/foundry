@@ -18,9 +18,12 @@ you read and write is in the main checkout, under `<repo>/factory/`.
    merged job afterwards (`edited`: someone changed its files on the base branch;
    `reverted`: the merge was undone; `later_jobs_touched`: other jobs changed the
    same files, which is not a hand edit).
-4. Every file in `factory/answer-key/cases/` and `factory/improvements/`.
-5. `factory/lessons/*.md`, `factory/lessons-repo.md`, `factory/playbook.md` and
-   `factory/roles/*.md` and `factory/skills/*.md`: what the factory is told today.
+4. Every file in `factory/improvements/`, and the answer-key cases by their
+   symptom: `grep -A4 '^## Symptom' factory/answer-key/cases/*.md`. Open a case
+   only to check that a mistake matches it or that it recurred.
+5. `factory/lessons/*.md` and `factory/lessons-repo.md`: what the factory is told
+   today. Don't read the playbook, roles or skills up front. Before you propose a
+   change, search them for the rule it touches, then open only the file you would change.
 
 ## 1. Answer key: every mistake becomes a test
 
@@ -56,9 +59,8 @@ What the reviewer for `stage` looks for. For `manual` cases this is the test.
   `factory/answer-key/run.sh`; exit code 0 means pass and exit code 3 means
   "not applicable". Write one only when it
   holds for the whole repo from now on (for example: no hex colour literals in
-  component files outside the theme file). Run it on the base branch (`base_branch` in
-  `factory/config.json`, default `main`) yourself: it must
-  pass there today. If the code it guards isn't on the base branch, exit 3 and
+  component files outside the theme file). If the code it guards isn't on the
+  base branch (`base_branch` in `factory/config.json`, default `main`), exit 3 and
   print why, only for that case (never `exit 0`: a rename or deletion would
   then pass silently). If the base branch is the wrong one, fix `base_branch`
   first. If you can't write such a command, use `manual`.
@@ -71,7 +73,7 @@ What the reviewer for `stage` looks for. For `manual` cases this is the test.
   at least. A case with no `enforced_by` line counts as `note`.
 - Prove a `check:` before you rely on it: it must fail on the bad state (run it
   on the job's branch or diff that made the mistake, or on a copy with the
-  mistake put back) and pass on the base branch. Say what you ran. If you can't
+  mistake put back) and pass on the base branch, which you run yourself. Say what you ran. If you can't
   show it failing, write `manual`.
 - Never edit or delete an existing case.
 
@@ -112,6 +114,11 @@ have no `recurred` field. When there are at least 3:
 - An older improvement may have only `measure:` although its `## Why` is about
   mistakes that have cases. Then add a `targets:` line with those ids and judge
   by it.
+
+A `kind: trim` improvement removes text and is judged on the runs, not on
+targets: **keep** unless, against the 3 runs before it, the average rounds,
+escalations, recurred cases or hand edits (`followup` lines) got worse; then
+**revert**. `python3 factory/report.py trial` prints these figures.
 
 A new extra reviewer is meant to catch its targets, so judge it differently:
 **keep** if in those runs it raised at least one real finding that no other

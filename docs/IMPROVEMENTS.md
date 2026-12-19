@@ -75,9 +75,19 @@ Then, because adding without cleaning can make the agents worse (3.6):
 | **Prompt budget** on every agent, skill and rule file; an addition past the limit is refused unless it replaces text with less | Prompt files only ever grew: 21,600 words across 49 files, with no rule that removes any |
 | **`report.py prompts`** and a Prompt weight section in `/factory review` | No view of size, growth, stale references, lines naming one job, or repeated sentences |
 
-Not built yet: a model-driven review that proposes the cuts, and proof that a
-trimmed agent still works (the seeded-bug test as a runnable pack, and a trial
-that reverts a trim that made runs worse). The budget only stops growth.
+The budget only stops growth. In 3.7 the audit proposes the cuts and the factory
+requires proof that a trimmed agent still works:
+
+| Change | Answers |
+| --- | --- |
+| **Read cost per role** (`report.py reads`) | The biggest weight was what roles are told to read, not their own length: on a real repo the coach read about 24,000 words a run and the builder 8,800, mostly answer-key cases |
+| **Coach and auditor read cases by symptom line** | Reading every case in full just to find duplicates |
+| **Prompt review in the audit** (`kind: trim`) | Nobody ever proposed removing text; it checks the repo's own records first, because a paragraph that looked like legacy was still needed by three real improvements |
+| **Seeded-test gate** on a trim to a reviewer, and a **trial** that reverts a trim that made runs worse | A shorter reviewer that no longer catches the bugs |
+| **Stale proposals marked** in `/factory review` | Five of eight proposals in one repo waiting with no decision |
+
+Tested on fixtures and on a read-only copy of a real repo's factory folder; no
+real audit has proposed a trim yet.
 
 The seeded-bug test ([GOLDEN-TEST.md](GOLDEN-TEST.md)) checks that this works.
 On a personal Flask app it found four of four seeded bugs, each with proof,

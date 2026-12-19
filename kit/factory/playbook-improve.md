@@ -89,6 +89,7 @@ a schedule that types it. No model is needed.
    agent and skill files, growth, files over budget, stale references. For the
    per-file table run `python3 factory/report.py prompts`. If it says nothing needs to change, say so and stop.
 2. It shows at most 3 proposed changes, each with the old line and the new line.
+   One waiting 5 or more runs is marked; ask the user to approve or reject it.
    Act only on what the user answers: `approve <id>`, `reject <id>` and `revert
    <id>` are the **/factory improve** commands, whatever the level.
 3. **Archive.** For an answer-key case the digest lists as unused, only when the

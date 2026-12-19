@@ -646,17 +646,18 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 </section>
 <section id="lean">
 <div class="head">
-<p class="eyebrow">Version 3.6 · adding without cleaning</p>
-<h2>Every agent and skill has a word budget</h2>
+<p class="eyebrow">Versions 3.6 and 3.7 · adding without cleaning</p>
+<h2>The agents and skills are kept lean, with proof</h2>
 </div>
 <table class="grid" style="font-size:26px">
 <tr class="top"><th style="width:30%">Added</th><th style="width:70%">Why</th></tr>
-<tr><td>Prompt budget</td><td>A file may grow 10% past its install size; a change past that is refused unless it replaces text with less</td></tr>
-<tr><td>Prompt weight report</td><td>Size, growth, stale references, lines naming one job, repeated sentences, for every agent and skill file</td></tr>
-<tr><td>In the weekly review</td><td>A short summary of what grew and what is over budget</td></tr>
+<tr><td>Word budget</td><td>A file may grow 10% past its install size; a change past that is refused unless it replaces text with less</td></tr>
+<tr><td>Read cost per role</td><td>On a real repo the coach read about 24,000 words a run and the builder 8,800, mostly cases; now read by symptom line</td></tr>
+<tr><td>Trim review in the audit</td><td>One proposed cut per audit, checked against the repo’s own records first, never applied on its own</td></tr>
+<tr><td>Proof</td><td>A trimmed reviewer must pass the seeded-bug test; any trim is reverted if rounds, escalations or hand edits get worse</td></tr>
 </table>
 <div class="spacer"></div>
-<aside>Today the kit holds about 21,600 words in 49 prompt files. The budget stops growth; a review that proposes the cuts, and proof that a trimmed agent still works, come next.</aside>
+<aside>A rule that looked like legacy was still needed by three real improvements, which is why a cut is checked against records and then tried over 3 runs.</aside>
 </section>
 <section id="use" class="alt">
 <div class="head">

@@ -177,8 +177,17 @@ Three habits keep that honest:
   existing text with shorter text, so the factory can't grow without being cleaned.
   `python3 factory/report.py prompts` shows each file's size and growth, stale
   references, lines that name one job or case, and sentences repeated across files;
-  `/factory review` carries a short **Prompt weight** summary. `foundry update`
+  `/factory review` carries a short **Prompt weight** summary, including how many
+  words each role is told to read per run (`report.py reads`). `foundry update`
   starts the budget again from the new sizes.
+- **Trim, with proof.** Each audit may propose one cut (`kind: trim`) for the file
+  that is over budget, grown most, or read by the heaviest role. The auditor must
+  search this repo's own records before cutting a rule, and lists each cut with its
+  reason. A trim to a reviewer is refused until the seeded-bug test has passed on
+  the trimmed file (`factory/golden-test.md`, recorded as `golden: pass 4/4`). Any
+  trim is judged over 3 runs and reverted if rounds, escalations, recurred cases
+  or hand edits got worse. A trim never applies on its own, even at level 3. The
+  coach and the auditor read answer-key cases by symptom line, not in full.
 - **Keep the context small.** The orchestrator reads only what it must, and
   `/factory resume <job-id>` continues a job from `job.json` in a new session. The
   rarely used playbook parts (second-tool reviewers, improvements) load only
