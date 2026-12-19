@@ -157,7 +157,8 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 <repo>/factory/config.json                    runtime, improvement_level, max_resumes, port_base, review_tool, reviewers, role_models
 <repo>/factory/xreview.py, activity.py        run a reviewer in another tool; the activity log
 <repo>/factory/findings.py                    checks each finding in a review carries proof
-<repo>/factory/report.py                      follow-up, trial, weekly digest, prompt weight and budget, from git and metrics.jsonl
+<repo>/factory/scope.py                       which reviewers a later round needs to run again (git only)
+<repo>/factory/report.py                      follow-up, trial, weekly digest, prompt weight and budget, minutes per stage (`timing`)
 <repo>/factory/prompt-budget.json            word budget of each agent and skill file (written by report.py)
 <repo>/factory/playbook-xreview.md             second-tool reviewers, models (read only when needed)
 <repo>/factory/playbook-improve.md            /factory improve, apply, revert (read only when needed)
@@ -236,7 +237,7 @@ and `b` the `port_base`, the builder gets `b + 10n`, `reviewer-ux` gets
    another session took the number, pick the next number and try again.
    The worktree path is `$(cd .. && pwd)/$(basename "$PWD")-factory/<job-id>`,
    run from `<repo>`. Write `job.json` with that `worktree`, your `runtime`,
-   `stage: "spec"`, `round: 0`, `resumes: 0`, `reworks: 0`, `questions: 0`, all `changes` 0
+   `stage: "spec"`, `round: 0`, `resumes: 0`, `prechecks: 0`, `reworks: 0`, `questions: 0`, all `changes` 0
    and all reviews `pending`.
 2. **Worktree.** Create the branch and its worktree from `<base>`:
    ```bash
@@ -267,21 +268,38 @@ and tell the user.
 
 Read the first line of `build.md`.
 
-- `STATUS: READY`: start the next review round.
+- `STATUS: READY`: run the **Precheck**, then start the next review round.
 - `STATUS: BLOCKED`: go to **Needs human**.
+
+### Precheck
+
+Before reviewers cost anything, run `factory/answer-key/run.sh <worktree> > factory/jobs/<job-id>/precheck-<N>.txt`
+(`N` is the round about to start). It runs known mistakes as tests, with no model.
+On exit 0, start the round. On a FAIL, if `prechecks` in `job.json` is under 2, add 1
+to it and resume the builder (not counted in `resumes`) with
+`Answer-key checks failed: see factory/jobs/<job-id>/precheck-<N>.txt. Fix each, commit, update build.md.`
+then go back to **Build check**. After 2 failed prechecks, start the round anyway: the
+code reviewer reads the file and reports it.
 
 ### Review round N
 
 1. Set `stage: "review"`, `round: N` and every review to `pending`, extra reviewers included. Create
    `factory/jobs/<job-id>/round-<N>/`.
-2. Run all the reviewers, each with the prompt `<paths> Review round N.`, plus
+2. Pick the reviewers. Run `python3 factory/scope.py reviewers factory/jobs/<job-id> <N>`
+   (it also saves the round's HEAD). Round 1 prints nothing: run them all. From round 2
+   it prints `run <name>` or `skip <name>: <why>` for each reviewer of the previous
+   round: a reviewer that passed and has no new change in its area is skipped. Run a
+   reviewer it doesn't list. If it fails, run all. Set a skipped reviewer's `reviews`
+   value to `PASS (round K)`, leave it out of the wait, and tell the approver:
+   `Not run again in round N: <names>.`
+   Run the chosen reviewers, each with the prompt `<paths> Review round N.`, plus
    its port for `reviewer-ux` and `reviewer-ui`. A reviewer assigned to another
    tool runs through `xreview.py`, and a panel runs every member, as
    **Reviewers from another tool** says.
 3. **WAIT FOR ALL.** Each time a reviewer finishes, read the first line of its
    file (`VERDICT: PASS` or `VERDICT: CHANGES`), write that verdict to
    `job.json` straight away and add 1 to its `changes` count on CHANGES. The
-   round is done only when every reviewer's `review-*.md` file exists in `round-<N>/`.
+   round is done only when the file of every reviewer you ran exists in `round-<N>/`.
    Never resume the builder mid-round. If a reviewer finishes without writing
    its file, or writes a first line that isn't a verdict, run it once more with
    the same prompt; if it fails again, stop and tell the user.
@@ -327,10 +345,10 @@ When it finishes, read the first line of `decision.md`:
 ### Merge
 
 The merge happens in the main checkout, so it must be clean and on `<base>`:
-`git status --porcelain -- . ':!factory/backlog.md' ':!factory/metrics.jsonl'`
-prints nothing and `git branch --show-current` prints `<base>`. The backlog and
-metrics are exempt: other sessions edit them, and job branches never touch
-them. If not, set
+`git status --porcelain -- . ':!factory/backlog.md' ':!factory/metrics.jsonl' ':!factory/answer-key' ':!factory/improvements' ':!factory/audits'`
+prints nothing and `git branch --show-current` prints `<base>`. The backlog,
+metrics and learning files are exempt: other sessions and a coach still learning
+from the last job edit them, and job branches never touch them. If not, set
 `stage: "needs-human"` and tell the user the job is approved but the main
 checkout is busy; they run `/factory approve <job-id>` once it is clean, and
 the run ends there (go to **Run ends**). Otherwise:
@@ -356,7 +374,11 @@ inspect. Tell the user which job is waiting, give the worktree path, and quote
 
 ### Run ends
 
-Every run ends here, merged or not. This is where the factory learns.
+Every run ends here, merged or not. This is where the factory learns. The user
+has what they need by now (the merge, the ship notes or the reason it stopped), so
+tell them that first, then do steps 2 to 6 where your runtime allows in the
+background (see its file), so a new job can start meanwhile. Step 1 is done first
+and in the foreground.
 
 1. **Metrics.** Append one line to `factory/metrics.jsonl` (create it if
    missing):
@@ -366,7 +388,8 @@ Every run ends here, merged or not. This is where the factory learns.
    `ended` is the final `stage`. `escalated` is true when `decision.md` starts
    with `ESCALATE`; `blocked` when `build.md` starts with `STATUS: BLOCKED`.
    `applied` lists every improvement whose `status:` is `applied` right now.
-   `reviewer_tools` and `review_fallbacks` are copied from `job.json` (leave
+   `prechecks` and `skipped_reviews` (how many reviewer runs `scope.py` skipped) are
+counts for the run: leave them out when 0. `reviewer_tools` and `review_fallbacks` are copied from `job.json` (leave
    them out when empty). `unproven_findings` is how many findings you sent back
    for proof this run (leave it out when 0). `browser_unverified` is true only when
    the user approved without a browser check (leave it out when false).

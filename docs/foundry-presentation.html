@@ -659,6 +659,21 @@ ol.small { margin: 0; padding-left: 1.4em; font-size: 24px; line-height: 1.45; c
 <div class="spacer"></div>
 <aside>A rule that looked like legacy was still needed by three real improvements, which is why a cut is checked against records and then tried over 3 runs.</aside>
 </section>
+<section id="faster">
+<div class="head">
+<p class="eyebrow">Version 3.8 · less waiting</p>
+<h2>Review time is spent only where it can find something</h2>
+</div>
+<table class="grid" style="font-size:26px">
+<tr class="top"><th style="width:30%">Added</th><th style="width:70%">Why</th></tr>
+<tr><td>Precheck</td><td>Known mistakes run as tests before any reviewer; a failure goes straight back to the builder</td></tr>
+<tr><td>Scoped re-review</td><td>Later rounds run only the reviewers that asked for changes or whose area changed</td></tr>
+<tr><td>Learning in the background</td><td>You get the merge and ship notes first; the coach finishes afterwards</td></tr>
+<tr><td>Timing report</td><td>Minutes per stage, so the saving is measured and not guessed</td></tr>
+</table>
+<div class="spacer"></div>
+<aside>The first build, 25 to 35 minutes, is model time and does not change. Not yet measured on a live job.</aside>
+</section>
 <section id="use" class="alt">
 <div class="head">
 <p class="eyebrow">Run it</p>

@@ -7,6 +7,7 @@
     python3 factory/report.py archive <case id>     move an unused answer-key case aside
     python3 factory/report.py prompts [--all]       size, growth, duplication and stale references of every agent and skill file
     python3 factory/report.py budget [--set|--ratchet]   show, set or lower the word budget of each prompt file
+    python3 factory/report.py timing [N]            minutes per stage of the last N jobs (default 10), from activity.jsonl
     python3 factory/report.py reads                 how many words each role is told to read per run
     python3 factory/report.py check <improvement>   refuse a change that grows a file past its budget,
                                                     or trims a reviewer that has not passed the seeded test
@@ -677,13 +678,73 @@ def prompt_summary(days):
     return lines
 
 
+def _stage_of(role):
+    if role.startswith("reviewer"):
+        return "review"
+    return {"spec-writer": "spec", "builder": "build", "approver": "approve", "coach": "coach",
+            "auditor": "audit", "planner": "plan"}.get(role, role)
+
+
+def job_timing(job):
+    """Seconds per stage for one job, from its activity.jsonl. Reviewers that overlap count once."""
+    path = job / "activity.jsonl"
+    if not path.exists():
+        return None
+    open_at, spans, first, last = {}, [], None, None
+    for raw in path.read_text().splitlines():
+        try:
+            e = json.loads(raw)
+            t = datetime.datetime.strptime(e["ts"], "%Y-%m-%dT%H:%M:%SZ")
+        except (ValueError, KeyError):
+            continue
+        key = (e["role"], e.get("tool", ""))
+        if e["event"] == "start":
+            open_at[key] = t
+            first = first or t
+        elif e["event"] in ("end", "fail") and key in open_at:
+            spans.append((_stage_of(e["role"]), open_at.pop(key), t))
+            last = t
+    if not spans:
+        return None
+    out = {}
+    for stage in sorted({s[0] for s in spans}):
+        total, cur_end = 0.0, None
+        for _, a, b in sorted(x for x in spans if x[0] == stage):
+            if cur_end is None or a >= cur_end:
+                total += (b - a).total_seconds()
+                cur_end = b
+            elif b > cur_end:
+                total += (b - cur_end).total_seconds()
+                cur_end = b
+        out[stage] = total
+    out["wall"] = (last - first).total_seconds()
+    return out
+
+
+def cmd_timing(args):
+    count = int(args[0]) if args and args[0].isdigit() else 10
+    jobs = sorted(p for p in (FACTORY / "jobs").glob("*") if p.is_dir())
+    rows = [(p.name, job_timing(p)) for p in jobs]
+    rows = [r for r in rows if r[1]][-count:]
+    if not rows:
+        print("No activity logs yet: no job has an activity.jsonl.")
+        return 0
+    stages = ["spec", "build", "review", "approve", "coach", "wall"]
+    print("minutes   " + "  ".join(f"{s:>7}" for s in stages))
+    for name, t in rows:
+        print("  ".join([f"{name[:30]:<30}"] + [f"{t.get(s, 0) / 60:7.1f}" for s in stages]))
+    print("  ".join([f"{'average':<30}"] + [f"{sum(r[1].get(s, 0) for r in rows) / len(rows) / 60:7.1f}" for s in stages]))
+    return 0
+
+
 def opt(args, name):
     return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else None
 
 
 def main(argv):
     cmds = {"followup": cmd_followup, "trial": cmd_trial, "digest": cmd_digest, "archive": cmd_archive,
-            "prompts": cmd_prompts, "reads": cmd_reads, "budget": cmd_budget, "check": cmd_check}
+            "prompts": cmd_prompts, "reads": cmd_reads, "budget": cmd_budget, "check": cmd_check,
+            "timing": cmd_timing}
     if len(argv) < 2 or argv[1] not in cmds:
         sys.exit(__doc__)
     sys.exit(cmds[argv[1]](argv[2:]))

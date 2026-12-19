@@ -171,6 +171,12 @@ Three habits keep that honest:
   line and a new line, and answer-key cases nobody has needed in 10 runs, which
   you can archive (moved aside, never deleted). It needs no model. Foundry never
   runs it on a timer; use `/schedule` or a cron job if you want one.
+- **Spend review time only where it can find something.** Before reviewers run, the
+  answer key's checks run on the branch (no model); a failure goes straight back to the
+  builder. Later rounds run again only the reviewers that asked for changes or whose
+  area changed (`factory/scope.py`, from git alone), and the approver is told which were
+  not run. After a merge you get the result first and the coach runs in the background
+  (Claude Code). `python3 factory/report.py timing` shows minutes per stage.
 - **Keep the agents and skills lean.** Every agent, skill and rule file has a word
   budget (its size at install plus 10%, in `factory/prompt-budget.json`). An
   improvement that would push a file past its budget is refused until it replaces
@@ -449,7 +455,7 @@ docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md, docs/WEB-UI.md, docs/TOOLS.md, 
 kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
-             skills/  audits/  runtimes/  xreview.py  activity.py  findings.py  report.py
+             skills/  audits/  runtimes/  xreview.py  activity.py  findings.py  scope.py  report.py
              prompt-budget.json
              principles/  playbook-xreview.md  playbook-improve.md
              backlog.md  dashboard.html  assess.md

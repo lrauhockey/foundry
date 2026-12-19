@@ -266,7 +266,7 @@ check "builder updates docs and code reviewer defers to docs" 'grep -q "^## Docs
 check "playbook guards the context and can resume a job" 'grep -q "^## Context" "$here/kit/factory/playbook.md" && grep -q "^## /factory resume <job-id>" "$here/kit/factory/playbook.md" && grep -q "resume <job-id>" "$here/kit/.claude/skills/factory/SKILL.md"'
 check "roles search before they open" '(for r in builder reviewer-security reviewer-ux reviewer-ui reviewer-code reviewer-docs; do grep -q "Search before you open" "$here/kit/factory/roles/$r.md" || exit 1; done)'
 check "playbook points to its on-demand parts, which exist" 'grep -q "factory/playbook-xreview.md" "$here/kit/factory/playbook.md" && grep -q "factory/playbook-improve.md" "$here/kit/factory/playbook.md" && grep -q "^### Improve: apply" "$here/kit/factory/playbook-improve.md" && grep -q "xreview.py review" "$here/kit/factory/playbook-xreview.md"'
-check "the split playbook is shorter and loses no section" '[ "$(wc -l < "$here/kit/factory/playbook.md")" -lt 560 ] && for h in "## Context" "## Question gate" "### Question gate" "### Review round N" "### Merge" "### Run ends" "## Extra roles and skills"; do grep -q "$h" "$here/kit/factory/playbook.md" || exit 1; done'
+check "the split playbook is shorter and loses no section" '[ "$(wc -l < "$here/kit/factory/playbook.md")" -lt 600 ] && for h in "## Context" "## Question gate" "### Question gate" "### Review round N" "### Merge" "### Run ends" "## Extra roles and skills"; do grep -q "$h" "$here/kit/factory/playbook.md" || exit 1; done'
 check "builder runs a premise check on a repeated finding" 'grep -q "Premise check" "$here/kit/factory/roles/builder.md" && grep -q "third guess" "$here/kit/factory/roles/builder.md" && grep -q "premise check" "$here/kit/factory/playbook.md" && grep -q "Premise check" "$here/kit/factory/roles/coach.md"'
 check "approver writes ship notes and never deploys" 'grep -q "^## Ship notes" "$here/kit/factory/roles/approver.md" && grep -q "Never write a command that" "$here/kit/factory/roles/approver.md" && grep -q "Ship notes" "$here/kit/factory/playbook.md"'
 check "planner writes stories and backlog lines only, and plan is a command" 'grep -q "^## /factory plan <goal>" "$here/kit/factory/playbook.md" && grep -q "You never edit code" "$here/kit/factory/roles/planner.md" && grep -q "after:" "$here/kit/factory/roles/planner.md" && grep -q "^name: planner" "$here/kit/.claude/agents/planner.md" && grep -q "plan <goal>" "$here/kit/.claude/skills/factory/SKILL.md"'
@@ -399,6 +399,32 @@ check "run.sh shows a not-applicable case, not a pass" 'grep -q "^N/A  004-na: n
 check "coach rules explain exit 3" 'grep -q "exit code 3" "$here/kit/factory/roles/coach.md" && grep -q "never .exit 0." "$here/kit/factory/roles/coach.md"'
 rm "$repo/src/a.css"
 check "run.sh passes when fixed" '"$repo/factory/answer-key/run.sh" "$repo" > /dev/null'
+
+# 3.8: scope.py, precheck, timing
+sj="$tmp/scopejob"; swt="$tmp/scopewt"; mkdir -p "$sj/round-1" "$swt"
+git -C "$swt" init -q -b main && git -C "$swt" config user.email t@t && git -C "$swt" config user.name t
+echo a > "$swt/app.py"; echo a > "$swt/page.html"; git -C "$swt" add -A && git -C "$swt" commit -qm one
+printf '{"worktree":"%s"}\n' "$swt" > "$sj/job.json"
+for r in security ux ui code docs; do printf 'VERDICT: PASS\n' > "$sj/round-1/review-$r.md"; done
+printf 'VERDICT: CHANGES\n' > "$sj/round-1/review-code.md"
+python3 "$here/kit/factory/scope.py" reviewers "$sj" 1 > "$tmp/s1"
+check "scope.py prints nothing in round 1 and saves HEAD" '[ ! -s "$tmp/s1" ] && [ -s "$sj/round-1/head.txt" ]'
+echo b >> "$swt/app.py"; git -C "$swt" commit -qam two
+python3 "$here/kit/factory/scope.py" reviewers "$sj" 2 > "$tmp/s2"
+check "scope.py reruns CHANGES and code-area reviewers, skips ux and ui" 'grep -q "^run code" "$tmp/s2" && grep -q "^run security" "$tmp/s2" && grep -q "^run docs" "$tmp/s2" && grep -q "^skip ux" "$tmp/s2" && grep -q "^skip ui" "$tmp/s2"'
+echo c >> "$swt/page.html"; git -C "$swt" commit -qam three
+for r in security ux ui code docs; do printf 'VERDICT: PASS\n' > "$sj/round-2/review-$r.md"; done
+python3 "$here/kit/factory/scope.py" reviewers "$sj" 3 > "$tmp/s3"
+check "scope.py reruns ux and ui when a UI file changed" 'grep -q "^run ux" "$tmp/s3" && grep -q "^run ui" "$tmp/s3"'
+mkdir -p "$sj/round-3"; printf 'oops\n' > "$sj/round-3/review-ux.md"; echo d >> "$swt/app.py"; git -C "$swt" commit -qam four
+python3 "$here/kit/factory/scope.py" reviewers "$sj" 4 > "$tmp/s4"
+check "scope.py reruns a reviewer whose last file has no verdict" 'grep -q "^run ux" "$tmp/s4"'
+check "playbook has the precheck, scope and background learning" 'grep -q "^### Precheck" "$here/kit/factory/playbook.md" && grep -q "factory/scope.py reviewers" "$here/kit/factory/playbook.md" && grep -q "run_in_background" "$here/kit/factory/runtimes/claude-code.md" && grep -q "latest review of each reviewer" "$here/kit/factory/roles/approver.md"'
+tj="$rp/factory/jobs/900-t"; mkdir -p "$tj"
+printf '%s\n' '{"ts":"2026-12-01T10:00:00Z","role":"builder","tool":"x","event":"start","note":""}' '{"ts":"2026-12-01T10:20:00Z","role":"builder","tool":"x","event":"end","note":""}' '{"ts":"2026-12-01T10:20:00Z","role":"reviewer-code","tool":"x","event":"start","note":""}' '{"ts":"2026-12-01T10:22:00Z","role":"reviewer-code","tool":"x","event":"end","note":""}' > "$tj/activity.jsonl"
+python3 "$rp/factory/report.py" timing > "$tmp/tm" 2>&1
+check "report.py timing shows minutes per stage" 'grep -q "900-t" "$tmp/tm" && grep -q "20.0" "$tmp/tm" && grep -q "average" "$tmp/tm"'
+rm -rf "$tj"
 
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"

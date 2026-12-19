@@ -137,6 +137,18 @@ listed six.
 | Learning is slow and its records are inconsistent (001 rejected but in effect) | Open |
 | No role owns documentation procedures | Proposals 003, 007 and 008 cover parts of it |
 
+## Version 3.8: less waiting
+
+| Change | Why |
+| --- | --- |
+| Precheck | Answer-key checks run before any reviewer; a failure goes to the builder first (at most 2, not counted as resumes) |
+| Scoped re-review | From round 2, a reviewer that passed and whose area has no new change is not run again (`scope.py`, git only) |
+| Learning in the background | The result is reported first; coach, audit and commit finish afterwards in Claude Code |
+| `report.py timing` | Minutes per stage from `activity.jsonl`, so the saving can be measured |
+
+Real jobs in one repo had 2.4 review rounds on average and the first build took 25 to
+35 minutes; the build is model time and is not changed. Not yet measured on a live job.
+
 ## Known limits
 
 - A rule can pass its trial only because the mistake had no chance to happen.

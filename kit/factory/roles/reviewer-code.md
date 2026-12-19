@@ -41,8 +41,9 @@ Run the validation commands AGENTS.md lists (tests, build, lint, type-check)
 for the areas the branch touches. Lint only the changed files, and never use a
 mode that rewrites files, such as `--fix`.
 
-Then run the answer key against the worktree:
-`<repo>/factory/answer-key/run.sh <worktree>`. Any FAIL is a failing check.
+Then read the answer-key result the orchestrator saved in the round's
+`precheck-<N>.txt` in the job folder (run `<repo>/factory/answer-key/run.sh <worktree>`
+yourself only if that file is missing). Any FAIL is a failing check.
 List it under Checks with the case id. `N/A` is not a failure: say how many were
 not applicable.
 

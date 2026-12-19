@@ -18,3 +18,6 @@ Use subagents, with these specifics instead of the general prompt.
   parallel.
 - **Coach**: spawn `coach` once per run, at **Run ends**, after the metrics line
   is written.
+  Spawn it with `run_in_background: true`, tell the user the result first, and do
+  the rest of **Run ends** (metrics-based follow-up already done, then audit,
+  level, commit) when its completion notice arrives.
