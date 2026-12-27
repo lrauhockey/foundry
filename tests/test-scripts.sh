@@ -426,6 +426,12 @@ python3 "$rp/factory/report.py" timing > "$tmp/tm" 2>&1
 check "report.py timing shows minutes per stage" 'grep -q "900-t" "$tmp/tm" && grep -q "20.0" "$tmp/tm" && grep -q "average" "$tmp/tm"'
 rm -rf "$tj"
 
+# Job numbers are claimed on their own, so two slugs can't share one
+check "playbook claims the job number itself" 'grep -q "mkdir factory/jobs/.claim-<NNN>" "$here/kit/factory/playbook.md"'
+cj="$tmp/claimed"; mkdir -p "$cj/factory/jobs/001-x" "$cj/factory/jobs/.claim-001"; echo '{}' > "$cj/factory/jobs/001-x/job.json"
+python3 -B -c 'import runpy, sys; print(*[j["id"] for j in runpy.run_path(sys.argv[1])["project_jobs"](sys.argv[2])])' "$here/bin/foundry" "$cj" > "$tmp/cj"
+check "project_jobs lists the job and not its claim" '[ "$(cat "$tmp/cj")" = "001-x" ]'
+
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
 [ "$fails" -eq 0 ]

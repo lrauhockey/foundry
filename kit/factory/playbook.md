@@ -175,6 +175,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 <repo>/factory/improvements/*.md              proposed and applied self-changes
 <repo>/factory/skills/*.md                    added skills
 <repo>/factory/audits/<NNN>.md                audits of the factory (auditor writes)
+<repo>/factory/jobs/.claim-<NNN>/             empty; the number is taken, never removed
 <repo>/factory/jobs/<job-id>/job.json         the job's state (you write it)
 <repo>/factory/jobs/<job-id>/activity.jsonl   who did what, when (activity.py appends)
 <repo>/factory/jobs/<job-id>/spec.md
@@ -232,9 +233,11 @@ and `b` the `port_base`, the builder gets `b + 10n`, `reviewer-ux` gets
 
 1. **Create the job.** `mkdir -p factory/jobs`, then pick the next 3-digit number
    after the highest numbered folder in `factory/jobs/` (`001` if there are
-   none) and a 2–4 word kebab-case slug of the feature: `004-blog-reading-time`.
-   Claim it with `mkdir factory/jobs/<job-id>` (no `-p`). If that fails because
-   another session took the number, pick the next number and try again.
+   none). Claim it with `mkdir factory/jobs/.claim-<NNN>` (no `-p`). If that fails
+   because the claim exists, try the next number until one succeeds. Leave the
+   claim there: the number sets the ports, so it stays taken whatever the slug.
+   Then make `factory/jobs/<job-id>` with the number you claimed and a 2–4 word
+   kebab-case slug of the feature: `004-blog-reading-time`.
    The worktree path is `$(cd .. && pwd)/$(basename "$PWD")-factory/<job-id>`,
    run from `<repo>`. Write `job.json` with that `worktree`, your `runtime`,
    `stage: "spec"`, `round: 0`, `resumes: 0`, `prechecks: 0`, `reworks: 0`, `questions: 0`, all `changes` 0
