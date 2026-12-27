@@ -4,3 +4,4 @@ venv/
 
 # Keys: never commit
 .env
+/factory/jobs/
