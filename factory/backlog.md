@@ -8,7 +8,7 @@ user story written as
 User feedback: two sessions with different slugs (004-a, 004-b) can both claim
 number 004, so their ports (base + 10n) and browser sessions collide.
 
-- [ ] P01 Claim the job number itself: before making the job folder, `mkdir factory/jobs/.claim-<NNN>` (no -p); if it fails, try the next number (playbook "/factory <feature>" step 1)
+- [x] P01 Claim the job number itself: before making the job folder, `mkdir factory/jobs/.claim-<NNN>` (no -p); if it fails, try the next number (playbook "/factory <feature>" step 1) → 001-claim-job-number
 - [ ] P02 Number scan counts job folders and `.claim-*` folders, so a number mid-claim is never reused (after: P01)
 - [ ] P03 Free-port check: before a builder or reviewer starts a dev server, confirm the port is free; if not, take the next free port in the job's block and record it in job.json (after: P02)
 - [ ] P04 Tests: two simulated sessions with different slugs and the same number get different numbers; a held port is skipped (after: P03)
