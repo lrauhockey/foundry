@@ -1,9 +1,9 @@
-status: proposed
+status: applied
 target: factory/roles/spec-writer.md
 scope: kit
 targets: 001
 source: coach
-applied_after:
+applied_after: 003-free-port-check
 
 ## Why
 In 003-free-port-check the spec knew AGENTS.md asks for a docs line with a new kit
