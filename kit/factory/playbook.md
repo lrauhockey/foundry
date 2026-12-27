@@ -231,11 +231,13 @@ and `b` the `port_base`, the builder gets `b + 10n`, `reviewer-ux` gets
 
 ## /factory <feature>
 
-1. **Create the job.** `mkdir -p factory/jobs`, then pick the next 3-digit number
-   after the highest numbered folder in `factory/jobs/` (`001` if there are
-   none). Claim it with `mkdir factory/jobs/.claim-<NNN>` (no `-p`). If that fails
-   because the claim exists, try the next number until one succeeds. Leave the
-   claim there: the number sets the ports, so it stays taken whatever the slug.
+1. **Create the job.** `mkdir -p factory/jobs`, then list it with
+   `ls -A factory/jobs` (plain `ls` hides claims). Pick the next 3-digit number
+   after the highest one used by a job folder (`<NNN>-<slug>`) or a claim folder
+   (`.claim-<NNN>`), or `001` if there are neither. Claim it with
+   `mkdir factory/jobs/.claim-<NNN>` (no `-p`). If that fails because the claim
+   exists, try the next number until one succeeds. Leave the claim there:
+   the number sets the ports, so it stays taken whatever the slug.
    Then make `factory/jobs/<job-id>` with the number you claimed and a 2–4 word
    kebab-case slug of the feature: `004-blog-reading-time`.
    The worktree path is `$(cd .. && pwd)/$(basename "$PWD")-factory/<job-id>`,
