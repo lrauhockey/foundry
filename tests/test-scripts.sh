@@ -428,6 +428,7 @@ rm -rf "$tj"
 
 # Job numbers are claimed on their own, so two slugs can't share one
 check "playbook claims the job number itself" 'grep -q "mkdir factory/jobs/.claim-<NNN>" "$here/kit/factory/playbook.md"'
+check "playbook counts claims when it picks the job number" 'grep -q "ls -A factory/jobs" "$here/kit/factory/playbook.md"'
 cj="$tmp/claimed"; mkdir -p "$cj/factory/jobs/001-x" "$cj/factory/jobs/.claim-001"; echo '{}' > "$cj/factory/jobs/001-x/job.json"
 python3 -B -c 'import runpy, sys; print(*[j["id"] for j in runpy.run_path(sys.argv[1])["project_jobs"](sys.argv[2])])' "$here/bin/foundry" "$cj" > "$tmp/cj"
 check "project_jobs lists the job and not its claim" '[ "$(cat "$tmp/cj")" = "001-x" ]'
