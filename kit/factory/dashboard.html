@@ -468,6 +468,7 @@ async function loadJobs() {
     .map((a) => decodeURIComponent(a.getAttribute('href')))
     .filter((h) => h.endsWith('/'))
     .map((h) => h.slice(0, -1))
+    .filter((id) => !id.startsWith('.')) // .claim-<NNN> folders hold no job
     .sort()
   return Promise.all(ids.map(async (id) => JSON.parse(await fetchText(`jobs/${id}/job.json`))))
 }
