@@ -158,6 +158,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 <repo>/factory/xreview.py, activity.py        run a reviewer in another tool; the activity log
 <repo>/factory/findings.py                    checks each finding in a review carries proof
 <repo>/factory/scope.py                       which reviewers a later round needs to run again (git only)
+<repo>/factory/port.py                        a free dev server port
 <repo>/factory/report.py                      follow-up, trial, weekly digest, prompt weight and budget, minutes per stage (`timing`)
 <repo>/factory/prompt-budget.json            word budget of each agent and skill file (written by report.py)
 <repo>/factory/playbook-xreview.md             second-tool reviewers, models (read only when needed)
@@ -178,6 +179,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
 <repo>/factory/jobs/.claim-<NNN>/             empty; the number is taken, never removed
 <repo>/factory/jobs/<job-id>/job.json         the job's state (you write it)
 <repo>/factory/jobs/<job-id>/activity.jsonl   who did what, when (activity.py appends)
+<repo>/factory/jobs/<job-id>/ports.json       the port each role took (port.py writes)
 <repo>/factory/jobs/<job-id>/spec.md
 <repo>/factory/jobs/<job-id>/answers-<k>.md  written by you, from /factory answer
 <repo>/factory/jobs/<job-id>/build.md
@@ -198,6 +200,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
   "branch": "factory/003-rate-limiting",
   "worktree": "/Users/you/code/my-app-factory/003-rate-limiting",
   "stage": "review", "round": 2, "resumes": 1, "reworks": 0, "questions": 0,
+  "ports": { "builder": 5130, "reviewer-ux": 5133 },
   "changes": { "security": 1, "ux": 0, "ui": 0, "code": 0 },
   "reviews": { "security": "CHANGES", "ux": "PASS", "ui": "pending", "code": "PASS" } }
 ```
@@ -213,6 +216,7 @@ state that never lands in a commit. Everything else in `factory/` is tracked.
   `merged`, `needs-human`. Worktree setup counts as `spec`.
 - `questions` is how many questions the spec has asked the user so far.
 - `round` is the current review round (0 until the first round starts).
+- `ports` is your copy of `ports.json`; omit it until a role records one.
 - `changes` counts, per reviewer, how many rounds it returned CHANGES across
   the whole job, reworks included. Add to it as verdicts land.
 - `reviews` holds the current round only. Each value is `pending`, `PASS` or
@@ -228,6 +232,11 @@ Below, `<paths>` stands for that sentence.
 Roles that open pages also get a port. With `n` the job number (`003` → 3)
 and `b` the `port_base`, the builder gets `b + 10n`, `reviewer-ux` gets
 `b + 1 + 10n` and `reviewer-ui` gets `b + 2 + 10n`, appended as ` Port: <port>.`
+In every prompt with a port (extra `port: yes` reviewers too), add after it:
+`Each time, just before you start a dev server, run python3 "<repo>/factory/port.py" "<job folder>" <role> <port> and use the port it prints as your port.`
+When a role given a port finishes, copy `ports.json` (if it exists) into `ports`
+in `job.json`. A role with an entry there gets that port, not the formula's: in
+later rounds, rework and resume.
 
 ## /factory <feature>
 
