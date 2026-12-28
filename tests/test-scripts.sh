@@ -434,8 +434,32 @@ cj="$tmp/claimed"; mkdir -p "$cj/factory/jobs/001-x" "$cj/factory/jobs/.claim-00
 python3 -B -c 'import runpy, sys; print(*[j["id"] for j in runpy.run_path(sys.argv[1])["project_jobs"](sys.argv[2])])' "$here/bin/foundry" "$cj" > "$tmp/cj"
 check "project_jobs lists the job and not its claim" '[ "$(cat "$tmp/cj")" = "001-x" ]'
 
+# Two sessions pick the same number, then claim it at the same time. The list and
+# claim commands are the playbook's own, read from its step 1.
+two="$tmp/two sessions"; mkdir -p "$two/factory/jobs/003-x" "$two/factory/jobs/.claim-003"
+step1="$(sed -n '/^1\. \*\*Create the job/,/^2\. /p' "$here/kit/factory/playbook.md")"
+list_cmd="$(echo "$step1" | grep -o '`ls [^`]*`' | head -1 | tr -d '`')"
+claim_cmd="$(echo "$step1" | grep -o '`mkdir [^`]*\.claim-<NNN>`' | head -1 | tr -d '`')"
+pick_number() { (cd "$two" && last="$(eval "$list_cmd" | sed -nE 's/^(\.claim-)?([0-9]{3}).*/\2/p' | sort -n | tail -1)" && printf '%03d\n' $((10#${last:-0} + 1))); }
+# claim_job <number> <slug>: claim it or one of the next four, make the job folder, print the number.
+claim_job() (
+  cd "$two" || exit 1
+  for i in 0 1 2 3 4; do
+    n="$(printf '%03d' $((10#$1 + i)))"
+    if eval "${claim_cmd//<NNN>/$n}" 2>/dev/null; then mkdir "factory/jobs/$n-$2" && echo "$n"; exit; fi
+  done
+  exit 1
+)
+pick_a="$(pick_number)"; pick_b="$(pick_number)"
+claim_job "$pick_a" fix-login > "$tmp/na" & a=$!
+claim_job "$pick_b" dark-mode > "$tmp/nb" & b=$!
+wait "$a" "$b"
+na="$(cat "$tmp/na")"; nb="$(cat "$tmp/nb")"
+check "two sessions that pick the same number get different ones" '[ "$pick_a $pick_b" = "004 004" ] && { [ "$na $nb" = "004 005" ] || [ "$na $nb" = "005 004" ]; } && [ -d "$two/factory/jobs/$na-fix-login" ] && [ -d "$two/factory/jobs/$nb-dark-mode" ]'
+
 # port.py: a free port for each role, inside the job's block
 pj="$tmp/ports app/factory/jobs/003-x"; mkdir -p "$pj"
+# P starts two free blocks: one for this job, and one more for the second session's job below
 P="$(python3 - <<'PY'
 import socket
 def free(port):
@@ -448,7 +472,7 @@ def free(port):
         except OSError:
             pass
     return True
-print(next(p for p in range(21000, 30000, 10) if all(free(p + i) for i in range(10))))
+print(next(p for p in range(21000, 30000, 10) if all(free(p + i) for i in range(20))))
 PY
 )"
 echo "{\"port_base\": $((P - 30))}" > "$pj/../../config.json"
@@ -511,6 +535,11 @@ out="$(port builder $((P + 10)))"; code=$?
 check "port.py refuses a port outside the block" '[ "$code" != 0 ] && [ -z "$out" ] && [ -s "$tmp/perr" ]'
 mkdir "$pj/../x"; out="$(python3 "$here/kit/factory/port.py" "$pj/../x" builder "$P" 2> "$tmp/perr")"; code=$?
 check "port.py refuses a job folder without a number" '[ "$code" != 0 ] && [ -z "$out" ] && [ -s "$tmp/perr" ]'
+# The two sessions' jobs above: 004 owns the block at P, 005 the next one
+echo "{\"port_base\": $((P - 40))}" > "$two/factory/config.json"
+j4="$(echo "$two"/factory/jobs/004-*)"; j5="$(echo "$two"/factory/jobs/005-*)"
+hold 127.0.0.1 $((P + 10)); out4="$(pj="$j4" port builder "$P")"; out5="$(pj="$j5" port builder $((P + 10)))"; drop
+check "port.py skips the second session's held port and leaves the first's alone" '[ "$out4" = "$P" ] && [ "$out5" = $((P + 11)) ] && pj="$j4" ports "{\"builder\": $P}" && pj="$j5" ports "{\"builder\": $((P + 11))}"'
 check "port.py is wired into the playbook, xreview and the sensitive list" '(for f in kit/factory/playbook.md kit/factory/xreview.py bin/foundry; do grep -q "factory/port\.py" "$here/$f" || exit 1; done)'
 (cd "$xr" && FAKE=args PATH="$xr/bin:$PATH" python3 factory/xreview.py review antigravity reviewer-code --worktree "$xr" --job "$xr/factory/jobs/001-x" --round 7 --port 5131 >/dev/null 2>&1)
 check "xreview tells a reviewer with a port to run port.py" 'grep -q "factory/port.py\" \"/.*/factory/jobs/001-x\" reviewer-code 5131 " "$xr/factory/jobs/001-x/round-7/review-code.md"'
