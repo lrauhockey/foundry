@@ -1,9 +1,9 @@
-status: proposed
+status: applied
 target: factory/roles/reviewer-docs.md
 scope: kit
 measure: edited_after
 source: auditor
-applied_after:
+applied_after: 006-port-corrupt-ports-json
 
 ## Why
 003-free-port-check added `port.py` and changed what `port_base` does. The docs
