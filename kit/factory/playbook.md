@@ -135,17 +135,18 @@ session, so keep your own context small and the job resumable.
 
 ## Parallel jobs
 
-Every job runs in its own git worktree on its own branch, so several jobs can
-run at once, one per session, in any supported tool. Your session
-orchestrates only the job it started or was handed.
+Every job has its own git worktree and branch, so several can run at once, one
+per session, in any supported tool. Your session orchestrates only the job it
+started or was handed.
 
-- Your session stays in the main checkout. Roles work in the job's worktree.
-  The main checkout is the user's, and it may be dirty or on another branch.
-  Only **Merge** and **Improve** commits touch it.
-- Job state lives in `factory/jobs/<job-id>/` in the main checkout, never in a
-  worktree. Each job has its own `job.json`.
-- Each job gets its own dev server ports and browser sessions (see
-  **Prompts**), so reviewers of different jobs never see each other's pages.
+- Your session stays in the main checkout; roles work in the job's worktree.
+  The main checkout is the user's, perhaps dirty or on another branch. Only
+  **Merge** and **Improve** commits touch it.
+- Job state, one `job.json` per job, lives in `factory/jobs/<job-id>/` in the
+  main checkout, never in a worktree.
+- Each job claims its own number, which sets its ten ports; one in use is
+  skipped (see **Prompts**). With separate browser sessions, reviewers of
+  different jobs never see each other's pages.
 
 ## Files
 
