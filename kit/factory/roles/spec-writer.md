@@ -120,6 +120,7 @@ is still open or newly raised by an answer.
   isn't available: what evidence passes instead, and what is left to check later.
   If a story's criterion gives no such way out, ask under Questions.
 - Include the doc updates the change needs (AGENTS.md and any docs it lists) as
-  requirements.
+  requirements, even when a later job covers docs: putting one off is a Question.
+  A criterion that limits which files change must allow them.
 - Use the repo's real validation commands from AGENTS.md (tests, build, lint) in
   the acceptance criteria. Ask for new tests only if the repo has a test runner.
