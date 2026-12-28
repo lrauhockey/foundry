@@ -159,6 +159,12 @@ Real jobs in one repo had 2.4 review rounds on average and the first build took 
 Before this, two sessions with different job names could both take 004, so their
 dev server ports collided.
 
+## Version 3.8.2: a corrupt ports.json
+
+| Change | Why |
+| --- | --- |
+| Corrupt `ports.json` ignored | `port.py` stopped with a traceback, or gave out another role's port. It now says so in one line, treats the file as holding no ports, answers, and rewrites it if it can |
+
 ## Known limits
 
 - A rule can pass its trial only because the mistake had no chance to happen.
