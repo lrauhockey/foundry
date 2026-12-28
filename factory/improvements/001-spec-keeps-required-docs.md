@@ -31,3 +31,6 @@ limits changed files in a way that forbids one. Case 001 does not recur.
   requirements, even when a later job covers docs: putting one off is a Question.
   A criterion that limits which files change must allow them.
 ```
+
+## Result
+keep: 3 runs counted (004-two-session-tests, 005-docs-release-3-8-1, 006-port-corrupt-ports-json); case 001 recurred in none. Average rounds 1.3 → 1.0, escalations 1 → 0 against the 3 runs before. The evidence is thin: no run added a kit file, 004 needed no docs and 005 was the docs job itself. 006 is the best test: its spec required the docs line and `VERSION` bump, and its changed-files criterion allowed them. The kit was updated to 3.8.1 between 005 and 006; the rule's text is unchanged in `roles/spec-writer.md`.

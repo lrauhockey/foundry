@@ -6,3 +6,4 @@
 {"job": "003-free-port-check", "date": "2026-12-27", "event": "approved"}
 {"event": "audit", "date": "2026-12-27", "job": "005-docs-release-3-8-1"}
 {"event":"update","date":"2026-12-27","version":"3.8.1","commit":"d8fcab5"}
+{"job": "006-port-corrupt-ports-json", "date": "2026-12-27", "runtime": "claude-code", "ended": "merged", "rounds": 1, "resumes": 0, "reworks": 0, "changes": {"security": 0, "ux": 0, "ui": 0, "code": 0, "docs": 0}, "questions": 0, "escalated": false, "blocked": false, "applied": ["001-spec-keeps-required-docs"], "recurred": []}
