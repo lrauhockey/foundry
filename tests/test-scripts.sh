@@ -531,6 +531,24 @@ rm "$pj/ports.json"; mkdir "$pj/ports.json"
 out="$(port builder "$P")"; code=$?
 check "port.py still answers when it can't record" '[ "$code" = 0 ] && [ "$out" = "$P" ] && grep -q "not recorded" "$tmp/perr"'
 rmdir "$pj/ports.json"
+for junk in ' ' '{"builder": 47' '\xff\xfe' '[]' 'null' '{"a": [1]}' "{\"a\": \"$P\"}"; do
+  printf "$junk" > "$pj/ports.json"
+  out="$(port builder "$P")"; code=$?
+  check "port.py ignores and replaces a corrupt ports.json: '$junk'" '[ "$code" = 0 ] && [ "$out" = "$P" ] && [ "$(wc -l < "$tmp/perr")" -eq 1 ] && grep -q "^port:.*corrupt ports\.json" "$tmp/perr" && ports "{\"builder\": $P}"'
+  out="$(port reviewer-ux "$P")"
+  check "port.py reads the replaced ports.json as usual: '$junk'" '[ "$out" = $((P + 1)) ] && [ ! -s "$tmp/perr" ] && ports "{\"builder\": $P, \"reviewer-ux\": $((P + 1))}"'
+done
+: > "$pj/ports.json"
+out="$(port builder "$P")"; code=$?
+check "port.py takes an empty ports.json as no ports, silently" '[ "$code" = 0 ] && [ "$out" = "$P" ] && [ ! -s "$tmp/perr" ]'
+printf '{"builder": 47' > "$pj/ports.json"; chmod 444 "$pj/ports.json"
+if [ ! -w "$pj/ports.json" ]; then
+  out="$(port builder "$P")"; code=$?
+  check "port.py answers when a corrupt ports.json is read-only" '[ "$code" = 0 ] && [ "$out" = "$P" ] && grep -q "not recorded" "$tmp/perr" && grep -q "^port:.*corrupt ports\.json" "$tmp/perr" && ! grep -q Traceback "$tmp/perr" && [ "$(cat "$pj/ports.json")" = "{\"builder\": 47" ]'
+else
+  echo "skip port.py on a read-only ports.json: running as root"
+fi
+rm -f "$pj/ports.json"
 out="$(port builder $((P + 10)))"; code=$?
 check "port.py refuses a port outside the block" '[ "$code" != 0 ] && [ -z "$out" ] && [ -s "$tmp/perr" ]'
 mkdir "$pj/../x"; out="$(python3 "$here/kit/factory/port.py" "$pj/../x" builder "$P" 2> "$tmp/perr")"; code=$?
