@@ -177,6 +177,10 @@ Three habits keep that honest:
   area changed (`factory/scope.py`, from git alone), and the approver is told which were
   not run. After a merge you get the result first and the coach runs in the background
   (Claude Code). `python3 factory/report.py timing` shows minutes per stage.
+- **Sessions never share a job number or a port.** A job number is taken by creating
+  `factory/jobs/.claim-<NNN>`, which fails if any session already took it, whatever
+  its job name. Before a dev server starts, `factory/port.py` skips a port in use and
+  records the choice in `ports.json`; it stays inside the job's own block of ten.
 - **Keep the agents and skills lean.** Every agent, skill and rule file has a word
   budget (its size at install plus 10%, in `factory/prompt-budget.json`). An
   improvement that would push a file past its budget is refused until it replaces
@@ -389,7 +393,7 @@ update, keeping your own rules.
 | `followup_days` | `7` | Days after a merge before Foundry checks whether people edited or reverted it |
 | `max_resumes` | `2` | Extra build rounds a run gets after the first review |
 | `audit_every` | `5` | Runs between audits; `0` turns them off |
-| `port_base` | `5100` | First port for the dev servers of jobs |
+| `port_base` | `5100` | First port for the dev servers of jobs; one in use is skipped within the job's block (`factory/port.py`) |
 
 ## Use
 
@@ -455,7 +459,7 @@ docs/IMPROVEMENTS.md, docs/MULTIPLE-PROJECTS.md, docs/WEB-UI.md, docs/TOOLS.md, 
 kit/
   factory/   playbook.md  roles/  lessons/  lessons-repo.md  config.json
              answer-key/{run.sh,cases/}  improvements/  metrics.jsonl
-             skills/  audits/  runtimes/  xreview.py  activity.py  findings.py  scope.py  report.py
+             skills/  audits/  runtimes/  xreview.py  activity.py  findings.py  scope.py  port.py  report.py
              prompt-budget.json
              principles/  playbook-xreview.md  playbook-improve.md
              backlog.md  dashboard.html  assess.md

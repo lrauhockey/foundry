@@ -143,6 +143,7 @@ listed six.
 | --- | --- |
 | Precheck | Answer-key checks run before any reviewer; a failure goes to the builder first (at most 2, not counted as resumes) |
 | Scoped re-review | From round 2, a reviewer that passed and whose area has no new change is not run again (`scope.py`, git only) |
+| Claimed job numbers | A job number is claimed with `factory/jobs/.claim-<NNN>`, so two sessions with different job names can no longer both take 004 (and its ports) |
 | Free-port check | Before starting a dev server, a role asks `port.py` for a port: one in use is skipped within the job's block, and the choice is kept in `ports.json` |
 | Learning in the background | The result is reported first; coach, audit and commit finish afterwards in Claude Code |
 | `report.py timing` | Minutes per stage from `activity.jsonl`, so the saving can be measured |
