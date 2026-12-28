@@ -468,6 +468,11 @@ kit/
   .opencode/ commands/{factory,assess}.md
 ```
 
+This repo also keeps three project-local skills, not copied into `kit/`:
+`.agents/skills/` and `.claude/skills/` each hold `design-principles`,
+`project-goals` and `empirical-research`; `.opencode/commands/` has the
+matching commands.
+
 Run `tests/test-scripts.sh` after changing the scripts, and the browser tests
 after changing `web/` or `bin/foundry`:
 

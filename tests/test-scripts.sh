@@ -563,6 +563,16 @@ check "port.py is wired into the playbook, xreview and the sensitive list" '(for
 check "xreview tells a reviewer with a port to run port.py" 'grep -q "factory/port.py\" \"/.*/factory/jobs/001-x\" reviewer-code 5131 " "$xr/factory/jobs/001-x/round-7/review-code.md"'
 check "xreview without a port says nothing about port.py" '! grep -q "port.py" "$xr/factory/jobs/001-x/round-3/review-code.md"'
 
+# --- project-local skills (this repo only; not installed from kit) --------
+for name in design-principles project-goals empirical-research; do
+  check "project-local skill $name exists in both folders" '[ -f "$here/.agents/skills/$name/SKILL.md" ] && [ -f "$here/.claude/skills/$name/SKILL.md" ]'
+  check "project-local skill $name is identical in both folders" 'cmp -s "$here/.agents/skills/$name/SKILL.md" "$here/.claude/skills/$name/SKILL.md"'
+  check "project-local skill $name is not in kit" '[ ! -e "$here/kit/.agents/skills/$name" ] && [ ! -e "$here/kit/.claude/skills/$name" ]'
+  check "OpenCode command $name reads the skill" 'grep -q ".claude/skills/$name/SKILL.md" "$here/.opencode/commands/$name.md"'
+done
+check "fresh install does not copy project-local skills" '[ ! -e "$repo/.agents/skills/design-principles" ] && [ ! -e "$repo/.claude/skills/project-goals" ]'
+check "AGENTS.md points at the three project-local skills" 'grep -q "/design-principles" "$here/AGENTS.md" && grep -q "/project-goals" "$here/AGENTS.md" && grep -q "/empirical-research" "$here/AGENTS.md"'
+
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
 [ "$fails" -eq 0 ]

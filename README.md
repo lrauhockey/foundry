@@ -279,6 +279,7 @@ Run inside any installed repo (use `$` instead of `/` in Codex):
 - **[docs/TOOLS.md](docs/TOOLS.md)** — Runtime differences, setup notes, and cross-tool review configuration.
 - **[docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md)** — Log of real-world factory improvements learned from runs.
 - **[docs/GOLDEN-TEST.md](docs/GOLDEN-TEST.md)** — Repeatable seeded-bug test verifying reviewer effectiveness.
+- **Project-local agent skills** (this repo only, not installed into other projects): `/design-principles`, `/project-goals`, and `/empirical-research` in `.agents/skills/` and `.claude/skills/`.
 
 ## Credits
 
