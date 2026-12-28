@@ -265,7 +265,7 @@ Run inside any installed repo (use `$` instead of `/` in Codex):
 | `max_resumes` | `2` | Maximum builder fix rounds after initial review |
 | `audit_every` | `5` | Jobs between automatic audits (`0` disables) |
 | `followup_days` | `7` | Days after merge before checking git for edits/reverts |
-| `port_base` | `5100` | Starting port for per-job dev servers |
+| `port_base` | `5100` | Starting port for per-job dev servers; a port in use is skipped (`factory/port.py`) |
 
 ---
 

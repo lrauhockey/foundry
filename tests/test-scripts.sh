@@ -5,7 +5,8 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
 web_pid=""
-trap '[ -n "$web_pid" ] && kill "$web_pid" 2>/dev/null; rm -rf "$tmp"' EXIT
+hold_pid=""
+trap 'kill $web_pid $hold_pid 2>/dev/null; rm -rf "$tmp"' EXIT
 export FOUNDRY_HOME="$tmp/home"   # never touch the real project list
 fails=0
 ok()   { echo "ok   $1"; }
@@ -432,6 +433,88 @@ check "playbook counts claims when it picks the job number" 'grep -q "ls -A fact
 cj="$tmp/claimed"; mkdir -p "$cj/factory/jobs/001-x" "$cj/factory/jobs/.claim-001"; echo '{}' > "$cj/factory/jobs/001-x/job.json"
 python3 -B -c 'import runpy, sys; print(*[j["id"] for j in runpy.run_path(sys.argv[1])["project_jobs"](sys.argv[2])])' "$here/bin/foundry" "$cj" > "$tmp/cj"
 check "project_jobs lists the job and not its claim" '[ "$(cat "$tmp/cj")" = "001-x" ]'
+
+# port.py: a free port for each role, inside the job's block
+pj="$tmp/ports app/factory/jobs/003-x"; mkdir -p "$pj"
+P="$(python3 - <<'PY'
+import socket
+def free(port):
+    for family, host in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+        try:
+            with socket.socket(family) as s:
+                s.settimeout(1)
+                if s.connect_ex((host, port)) == 0:
+                    return False
+        except OSError:
+            pass
+    return True
+print(next(p for p in range(21000, 30000, 10) if all(free(p + i) for i in range(10))))
+PY
+)"
+echo "{\"port_base\": $((P - 30))}" > "$pj/../../config.json"
+port()  { python3 "$here/kit/factory/port.py" "$pj" "$@" 2> "$tmp/perr"; }
+ports() { python3 -c 'import json, sys; got = json.load(open(sys.argv[1])); sys.exit(got != json.loads(sys.argv[2]))' "$pj/ports.json" "$1"; }
+# hold <host> <port>...: listen on them until drop. Fails when the host can't be used.
+hold() {
+  rm -f "$tmp/held"
+  python3 - "$tmp/held" "$@" <<'PY' &
+import pathlib, socket, sys, time
+socks = []
+try:
+    for port in sys.argv[3:]:
+        s = socket.socket(socket.AF_INET6 if ":" in sys.argv[2] else socket.AF_INET)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind((sys.argv[2], int(port)))
+        s.listen(50)
+        socks.append(s)
+except OSError as why:
+    sys.exit(f"hold: {why}")
+pathlib.Path(sys.argv[1]).touch()
+time.sleep(300)
+PY
+  hold_pid=$!
+  for _ in $(seq 100); do [ -e "$tmp/held" ] && return 0; kill -0 "$hold_pid" 2>/dev/null || break; sleep 0.1; done
+  hold_pid=""; return 1
+}
+drop() { kill "$hold_pid"; wait "$hold_pid" 2>/dev/null; hold_pid=""; }
+
+out="$(port builder "$P")"; code=$?
+check "port.py gives a free port and records it" '[ "$code" = 0 ] && [ "$out" = "$P" ] && ports "{\"builder\": $P}"'
+hold 127.0.0.1 $((P + 1)); out="$(port reviewer-ux $((P + 1)))"; drop
+check "port.py skips a held port and keeps other entries" '[ "$out" = $((P + 2)) ] && ports "{\"builder\": $P, \"reviewer-ux\": $((P + 2))}"'
+out="$(port reviewer-ui $((P + 2)))"
+check "port.py never reuses another role's port" '[ "$out" = $((P + 3)) ]'
+if hold ::1 $((P + 5)); then
+  out="$(port reviewer-six $((P + 5)))"; drop
+  check "port.py sees a listener on ::1 only" '[ "$out" = $((P + 6)) ]'
+else
+  echo "skip port.py on ::1: no IPv6 here"
+fi
+rm "$pj/ports.json"
+hold 127.0.0.1 $((P + 9)); out="$(port builder $((P + 9)))"; drop
+check "port.py wraps inside the job's block" '[ "$out" = "$P" ]'
+rm "$pj/ports.json"
+hold 127.0.0.1 $(seq "$P" $((P + 9))); out="$(port builder "$P")"; code=$?; drop
+check "port.py fails when the whole block is held" '[ "$code" = 1 ] && [ -z "$out" ] && grep -q "$P to $((P + 9))" "$tmp/perr" && ports "{}"'
+rm "$pj/ports.json"
+hold 127.0.0.1 $((P + 1)) $((P + 2))
+port reviewer-ux $((P + 1)) > "$tmp/p1" & p1=$!
+port reviewer-ui $((P + 2)) > "$tmp/p2" & p2=$!
+wait "$p1" "$p2"; drop
+ux="$(cat "$tmp/p1")"; ui="$(cat "$tmp/p2")"
+check "port.py gives two roles at once different ports" '[ "$ux" -gt $((P + 2)) ] && [ "$ui" -gt $((P + 2)) ] && [ "$ux" != "$ui" ] && ports "{\"reviewer-ux\": $ux, \"reviewer-ui\": $ui}"'
+rm "$pj/ports.json"; mkdir "$pj/ports.json"
+out="$(port builder "$P")"; code=$?
+check "port.py still answers when it can't record" '[ "$code" = 0 ] && [ "$out" = "$P" ] && grep -q "not recorded" "$tmp/perr"'
+rmdir "$pj/ports.json"
+out="$(port builder $((P + 10)))"; code=$?
+check "port.py refuses a port outside the block" '[ "$code" != 0 ] && [ -z "$out" ] && [ -s "$tmp/perr" ]'
+mkdir "$pj/../x"; out="$(python3 "$here/kit/factory/port.py" "$pj/../x" builder "$P" 2> "$tmp/perr")"; code=$?
+check "port.py refuses a job folder without a number" '[ "$code" != 0 ] && [ -z "$out" ] && [ -s "$tmp/perr" ]'
+check "port.py is wired into the playbook, xreview and the sensitive list" '(for f in kit/factory/playbook.md kit/factory/xreview.py bin/foundry; do grep -q "factory/port\.py" "$here/$f" || exit 1; done)'
+(cd "$xr" && FAKE=args PATH="$xr/bin:$PATH" python3 factory/xreview.py review antigravity reviewer-code --worktree "$xr" --job "$xr/factory/jobs/001-x" --round 7 --port 5131 >/dev/null 2>&1)
+check "xreview tells a reviewer with a port to run port.py" 'grep -q "factory/port.py\" \"/.*/factory/jobs/001-x\" reviewer-code 5131 " "$xr/factory/jobs/001-x/round-7/review-code.md"'
+check "xreview without a port says nothing about port.py" '! grep -q "port.py" "$xr/factory/jobs/001-x/round-3/review-code.md"'
 
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || echo "$fails failed"
