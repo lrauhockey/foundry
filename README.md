@@ -102,6 +102,8 @@ Foundry auto-detects the active runtime, or you can pin `runtime` in `factory/co
 
 Every job runs locally on its own branch (`factory/<job-id>`) inside an isolated git worktree and never pushes to a remote automatically.
 
+You can run several jobs at once, one per session. Each job claims its own job number and uses its own dev server ports.
+
 | Step | Role | What happens |
 | --- | --- | --- |
 | **Plan** *(optional)* | `planner` | `/factory plan <goal>` breaks a larger goal into ordered user stories and backlog entries without writing code |
