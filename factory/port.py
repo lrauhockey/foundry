@@ -7,7 +7,8 @@ Prints <port> if nothing holds it, or the next free port in the job's block,
 wrapping from its end to its start. Job n owns the ten ports from
 `port_base + 10n` (`port_base` is in config.json, default 5100). The choice is
 recorded in `<job folder>/ports.json`, one entry per role, and a port recorded
-for another role is never given out. If no port is free it exits 1.
+for another role is never given out. A corrupt ports.json is ignored and
+rewritten. If no port is free it exits 1.
 """
 import fcntl
 import json
@@ -40,10 +41,17 @@ def block_start(job):
 
 
 def load(record):
-    """Lock the open ports.json until it is closed, and read it."""
+    """Lock the open ports.json until it is closed, and read it. Corrupt means no ports."""
     fcntl.flock(record, fcntl.LOCK_EX)
     record.seek(0)
-    return json.loads(record.read() or "{}")
+    try:
+        ports = json.loads(record.read() or "{}")
+    except (ValueError, RecursionError):  # not UTF-8, not JSON, or nested too deep
+        ports = None
+    if isinstance(ports, dict) and all(type(port) is int for port in ports.values()):
+        return ports
+    print("port: ignoring a corrupt ports.json", file=sys.stderr)
+    return {}
 
 
 def pick(ports, role, asked, start):
