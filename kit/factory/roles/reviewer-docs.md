@@ -45,8 +45,9 @@ Otherwise check, against the files in the worktree and not from memory:
 - **Missing**: something the change adds that the docs a reader would open do not
   mention (a setting, a command, a screen, how to turn it on).
 - **Now wrong**: a statement, example, command line, default, count or table in
-  the docs that the diff made false. Search the docs for the names the diff
-  changed.
+  the docs that the diff made false. Search every doc in the repo, not only the
+  ones AGENTS.md lists, for the names the diff changed. For a new file or setting,
+  also search for its neighbours' names: a list or table with them needs it too.
 - **Does it still run**: a command or snippet the docs show for this feature.
   Run it if it is safe and read-only, and say what it printed.
 - **The repo's own rule**: AGENTS.md may require a changelog line, a version bump
