@@ -103,7 +103,9 @@ def snapshot(worktree):
 
 def prompt_for(args):
     repo = str(Path(args.job).resolve().parents[2])
-    port = f" Port: {args.port}." if args.port else ""
+    port = (f' Port: {args.port}. Each time, just before you start a dev server, run python3 '
+            f'"{repo}/factory/port.py" "{Path(args.job).resolve()}" {args.role} {args.port} '
+            'and use the port it prints as your port.') if args.port else ""
     return (
         f"You are the {args.role} reviewer for one factory job, started from a different coding tool than "
         f"the one that built it. Read {repo}/factory/roles/{args.role}.md in full and follow it exactly, "

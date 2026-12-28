@@ -1,5 +1,5 @@
 {
-  "version": "3.8.0",
-  "commit": "f6dfcd410100eb0cc4fde6dd56ff07b922a457eb",
-  "source": "install"
+  "version": "3.8.1",
+  "commit": "d8fcab5f781b689befd4bdc812a57e4045823827",
+  "source": "local checkout"
 }
