@@ -14,6 +14,20 @@ is the CLI, `web/` the local web UI, `install.sh` the installer, `tests/` the te
 edits there never reach users. Change `factory/backlog.md`, `factory/config.json`
 and `factory/lessons-repo.md` only through the factory itself.
 
+## Project-local skills
+These three skills are for working on Foundry itself. They are not copied into
+`kit/` and must not be installed into other repos. Keep `.agents/skills/<name>/`
+and `.claude/skills/<name>/` identical. OpenCode loads the matching file in
+`.opencode/commands/`.
+
+- `/design-principles` — durable principles for decisions in this project
+- `/project-goals` — how to measure success of Foundry and each subsystem
+- `/empirical-research` — evaluate a new ask against those skills, with a check
+
+Read them before a non-trivial design choice, a success claim, or a new feature
+ask. The installed `factory/principles/` files still apply to code a factory job
+builds.
+
 ## Fresh checkout setup
 `python3 -m venv venv && venv/bin/pip install -r web/requirements.txt` if `web/requirements.txt` exists; otherwise symlink or reuse the main checkout's `venv/`. No `.env` is needed; never create or commit one.
 
